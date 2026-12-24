@@ -26,7 +26,7 @@ const mvo = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })
 export const WIDE = [[600, 4.1], [700, 3.8], [1100, 2.8], [1500, 1.85], [1900, 1.25], [2300, 0.9], [2600, 0.6]]; // подобрано партиями против Maia того же рейтинга, пока счёт не стал равным
 export const wide = (e) => { const a = WIDE, i = Math.max(0, Math.min(a.length - 2, a.findIndex((x) => x[0] > e) < 0 ? a.length - 2 : a.findIndex((x) => x[0] > e) - 1)), [x, y] = [a[i], a[i + 1]], t = Math.max(0, Math.min(1, (e - x[0]) / (y[0] - x[0]))); return Math.exp(Math.log(x[1]) * (1 - t) + Math.log(y[1]) * t); };
 export const NODES = 4500; // считаем позиции, а не время: сила одинакова на любом телефоне
-export async function odds(engine, { startFen, moves, elo, style = 'normal', signal, s = wide(elo), nodes = NODES }) {
+export async function odds(engine, { startFen, moves, elo, style = 'normal', signal, s = wide(elo) * (style === 'attack' || style === 'sac' ? .75 : 1), nodes = NODES }) {
   const c = new Chess(startFen); for (const u of moves) c.move(mvo(u)); const legal = c.moves({ verbose: true }); if (!legal.length) throw new Error('The game is already over');
   const { lines } = await engine.search({ fen: startFen, moves, legal: legal.length, multipv: legal.length, nodes: legal.length === 1 ? 200 : nodes, signal, priority: true }), best = win(lines[0]), st = STYLE[style], by = new Map(legal.map((m) => [m.lan, m])), prev = c.history({ verbose: true }).at(-1);
   let pool = lines.filter((l) => by.has(l.pv[0])).map((l) => ({ m: by.get(l.pv[0]), l, loss: best - win(l) })); if (moves.length < 12) { const book = pool.filter((x) => x.loss < 9 && popular(x.m.after)); if (book.length) pool = book; }
