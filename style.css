@@ -162,6 +162,8 @@ select,input,textarea{transition:border-color var(--t-fast),background-color var
 .stg{display:flex;gap:8px;margin-top:14px}.stg div{flex:1;min-width:0;background:var(--card);border-radius:8px;padding:9px 9px 8px}.stg .on{box-shadow:inset 0 0 0 2px var(--accent)}.stg b{display:block;font-size:12px;margin-bottom:6px;white-space:nowrap}.stg small{display:block;color:var(--dim);font-size:11px;margin-top:5px;line-height:1.25}
 h3 .rt{float:right;font-weight:600}.pk{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--btn);box-shadow:var(--lit);border-radius:8px;padding:8px 12px;margin-bottom:8px}.pk img{width:34px}.pk b,.pk small{display:block}.pk small{color:var(--dim);font-weight:500}.pk em{font-style:normal;font-size:11px;color:var(--book);margin-left:8px}.pk.on{box-shadow:inset 0 0 0 2px var(--accent),0 1px 1px var(--low)}
 .sb{margin:7px 0 0;font-size:12.500px;color:#6b6278;font-weight:600}
+/* Загрузка разбора */
+.ldg{background:var(--card);box-shadow:var(--lit);border-radius:10px;padding:12px 14px 14px;text-align:center}.ldg b{display:block;font-size:17px;font-weight:800;margin-bottom:8px;font-variant-numeric:tabular-nums}.ldg span{display:block;height:20px;border-radius:5px;background:var(--card2);overflow:hidden}.ldg i{display:block;height:100%;background:var(--paper);transform-origin:left;transition:transform .35s var(--out)}
 
 #mixer [hidden]{display:none!important}
 
@@ -205,6 +207,8 @@ html[data-view=game]{--c:284px;&:has(.result){--c:344px}
 & :is([data-nav=first],[data-nav=last]){display:none}& [data-nav=prev]::after{content:"Back"}& [data-nav=next]::after{content:"Forward"}& [data-nav]{order:3}
 &:has(.result){& .foot{height:auto;padding:8px 0 0}& .foot .go{flex:0 0 calc(100% - 24px);margin:0 12px;width:auto;height:48px}& .foot .btn{height:52px}& .view>.ph{display:none}}
 & .result{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 10px;margin:0;border-radius:0;padding:6px 12px;min-height:44px;background:var(--head)}& .result b{font-size:18px}& .result span{font-size:13.5px}}
+/* Загрузка разбора */
+html[data-view=load]{--c:260px;& :is(.strip,.evalbar,nav,.view>.scroll){display:none}& main{padding-bottom:var(--safe)}& #board{margin-block:auto}& .foot{background:none}}
 /* Разбор */
 html[data-view=review]{--c:348px;& .coach{height:96px}& .strip{height:32px}& .strip .av{width:24px;height:24px}& .strip b{line-height:17px;font-size:13.5px}& .cap{height:13px}& .cap img{width:14px;margin-right:-7px}& .cap span{margin-right:3px}& .cap em{font-size:11px;margin-left:3px}& .strip .clk{height:26px;font-size:16px;min-width:88px}
 & nav,& .foot{display:none}& main{padding-bottom:var(--safe)}& .rvb{order:9;background:var(--head);padding:8px 10px!important;gap:8px}& .rvb .btn{height:46px;min-height:0;flex:1}& .rvb .btn.pho{flex:0 0 50px;padding:0}& .rvb .btn.pho svg{width:22px}& .rvb .go{flex:2!important}

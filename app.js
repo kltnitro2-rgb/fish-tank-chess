@@ -216,6 +216,8 @@ const play = {
 const NAMES = { brilliant: 'Brilliant', great: 'Great', best: 'Best', excellent: 'Excellent', good: 'Good', book: 'Book', forced: 'Forced', inaccuracy: 'Inaccuracy', miss: 'Miss', mistake: 'Mistake', blunder: 'Blunder' };
 const DEPTH = { 250: 'Fast', 700: 'Normal', 2000: 'Deep', 5000: 'Maximum' }, SUGGEST = ['#48c1f9', '#3a8fc4', '#4a6f93'];
 const judged = (k, u) => k && k.bestUci && k.bestUci !== u && ['inaccuracy', 'miss', 'mistake', 'blunder', 'good', 'excellent'].includes(k.cls);
+// Что рассказать, пока считается разбор
+const FACTS = ['White has exactly 20 possible first moves.', 'The fastest checkmate takes only two moves. It is called the fool\'s mate.', 'Castling is the only move where two of your own pieces move at once.', 'The word checkmate comes from the Persian “shah mat”.', 'A knight can visit all 64 squares without repeating one. It is called a knight\'s tour.', 'In 1997 the computer Deep Blue won a match against world champion Garry Kasparov.', 'There are more possible chess games than atoms in the observable universe.', 'The longest tournament game on record lasted 269 moves: Nikolić against Arsović, 1989.', 'Until the 15th century the queen moved just one square at a time.', 'A pawn that reaches the last rank can also become a knight. Sometimes that is the only winning move.'];
 const old = (e) => /^(Not found|Не найдено)$/.test(e.message) ? 'The site was updated. Close its black window and open it again from the desktop.' : e.message;
 const an = {
   g: null, pos: [], ply: 0, ctl: null, ectl: null, months: null, list: null, stage: 'report', auto: null, cache: new Map(), sugs: new Map(),
@@ -225,7 +227,7 @@ const an = {
   get fens() { return this.g.fens ??= fensOf(this.g.startFen, this.g.moves.map((m) => m.uci)); },
   get here() { return this.vi ? this.line.n[this.vi - 1].p : this.pos[this.ply]; },
   base() { const c = new Chess(this.fens[this.ply]); for (const u of this.vari) c.move(mv(u)); return c; },
-  legal(s) { if (!this.g) return []; const k = [this.g.startFen, this.ply, ...this.vari].join(); if (this.lkG !== this.g || this.lk !== k) { this.lkG = this.g; this.lk = k; this.lc = this.base(); } return this.lc.moves({ square: s, verbose: true }); },
+  legal(s) { if (!this.g || (this.wait && this.stage === 'report')) return []; const k = [this.g.startFen, this.ply, ...this.vari].join(); if (this.lkG !== this.g || this.lk !== k) { this.lkG = this.g; this.lk = k; this.lc = this.base(); } return this.lc.moves({ square: s, verbose: true }); },
   userMove(u) {
     this.pause(); this.stage = 'review'; const m = this.base().move(mv(u)), L = this.line; if (!this.vi && this.g.moves[this.ply]?.uci === m.lan) return this.go(this.ply + 1);
     if (this.vi) { if (L.u[this.vi] !== m.lan) L.u.length = L.n.length = this.vi; } else if (L?.at !== this.ply || L.u[0] !== m.lan) this.line = { at: this.ply, u: [], n: [] };
@@ -239,18 +241,27 @@ const an = {
     try { await stream('/api/judge', { startFen: this.g.startFen, moves: [...this.g.moves.slice(0, this.line.at).map((m) => m.uci), ...this.vari], movetime: 3000, before: ready ? { eval: prev.eval, lines: prev.lines } : null, prevLoss: ready ? prev.mark?.loss : 0, prevBook: prev?.mark ? prev.mark.cls === 'book' : undefined }, ctl.signal, (o) => { nd.p = { ...o, mark: o.mark ?? nd.p?.mark }; this.render(); });
       if (!ctl.signal.aborted) { nd.done = true; this.render(); } } catch (e) { if (!ctl.signal.aborted) toast(old(e)); }
   },
-  close() { this.pause(); this.ctl?.abort(); this.ectl?.abort(); this.hush(); this.g = this.line = null; this.vi = 0; this.stage = 'report'; this.render(); },
+  // Экран загрузки: доска проигрывает уже посчитанные ходы, снизу проценты. Отчёт открывается, когда всё посчитано и показано.
+  wait: false, at: 0, lt: 0, fact: '', draft: '',
+  get ready() { let n = 0; while (this.pos[n]) n++; return n; },
+  waiting(on) { clearInterval(this.lt); this.wait = on; if (!on) return; this.at = 0; this.fact = FACTS[Math.random() * FACTS.length | 0]; this.lt = setInterval(() => { if (!this.g) return; const lag = this.ready - 1 - this.at; if (lag > 0) { this.at += Math.ceil(lag / 6); return this.render(); } if (this.acc) { clearInterval(this.lt); this.lt = setTimeout(() => { this.wait = false; this.render(); }, 450); } }, 160); },
+  loading() {
+    const g = this.g, u = g?.moves[this.at - 1]?.uci, pc = !g ? 0 : this.acc ? 100 : Math.min(99, Math.round(this.pos.filter(Boolean).length / (g.moves.length + 1) * 100));
+    board.set(g ? this.fens[this.at] : START, { last: u && [u.slice(0, 2), u.slice(2, 4)] }); evalbar(null, false); for (const id of ['#top', '#bottom']) { patch($(id), ''); $(id).classList.remove('turn'); }
+    view('load', this.head('Game Report') + `<div class="coach"><img src="./avatars/max.svg" alt=""><div class="bub">${esc(this.fact)}</div></div><div class="scroll"></div><div class="foot"><div class="ldg" role="progressbar" aria-label="Analyzing the game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><b>${pc}%</b><span><i style="transform:scaleX(${pc / 100})"></i></span></div>${g && this.speed >= 2000 ? '<button class="btn" style="width:100%;margin-top:10px" data-act="toreview">Start Review now</button>' : ''}</div>`);
+  },
+  close() { this.waiting(false); this.pause(); this.ctl?.abort(); this.ectl?.abort(); this.hush(); this.g = this.line = null; this.vi = 0; this.stage = 'report'; this.render(); },
   async run(pgn, id = null, low = null) { // low — чья сторона внизу, если это известно
     this.pause(); this.ctl?.abort(); this.ectl?.abort(); this.hush(); const ctl = this.ctl = new AbortController(), speed = settings.speed, ck = speed + pgn, ready = this.cache.get(ck);
     Object.assign(this, { g: null, pos: [], line: null, vi: 0, acc: null, stats: null, err: null, ply: 0, stage: 'report', pgn, id, speed });
     const side = (o) => { if (low) return board.flip(low === 'b'); const me = settings.user.toLowerCase(), bl = (o.headers.Black || '').toLowerCase(); board.flip(bl === 'you' || bl === 'ты' || (!!me && bl === me)); };
-    if (ready) { Object.assign(this, ready); side(this.g); return this.render(); }
+    this.waiting(!ready); this.draft = ''; if (ready) { Object.assign(this, ready); side(this.g); return this.render(); } this.render();
     try { await stream('/api/analyze', { pgn, movetime: speed }, ctl.signal, (o) => {
       if (o.type === 'game') { this.g = o; for (const k of ['White', 'Black']) { if (o.headers[k] === '?') o.headers[k] = ''; if (o.headers[k] === 'Ты') o.headers[k] = 'You'; } side(o); }
       else if (o.type === 'pos') this.pos[o.i] = o;
       else if (o.type === 'done') { this.acc = o.accuracy; this.stats = gameStats(this.g.moves, this.pos.slice(1).map((x) => x?.mark)); if (id) past.scored(id, o.accuracy); this.cache.set(ck, { g: this.g, pos: this.pos, acc: this.acc, stats: this.stats }); if (this.cache.size > 20) this.cache.delete(this.cache.keys().next().value); }
       this.render(); });
-    } catch (e) { if (!ctl.signal.aborted) { this.err = this.g ? 'The analysis was interrupted' : null; toast(e.message); this.render(); } }
+    } catch (e) { if (!ctl.signal.aborted) { this.waiting(false); if (!this.g) this.draft = pgn; this.err = this.g ? 'The analysis was interrupted' : null; toast(e.message); this.render(); } }
   },
   go(n, quiet) {
     if (!this.g) return;
@@ -276,7 +287,7 @@ const an = {
     return { who, uci: [], san: null };
   },
   render() {
-    if (tab !== 'analysis') return;
+    if (tab !== 'analysis') return; if (this.wait && this.stage === 'report') return this.loading();
     if (!this.g) { board.set(START); evalbar(null, false); for (const id of ['#top', '#bottom']) { patch($(id), ''); $(id).classList.remove('turn'); } return this.stage === 'options' ? this.options() : this.input(); }
     const g = this.g, o = settings.an, c = this.base(), v = this.vari.at(-1), m = g.moves[this.ply - 1], p = this.here, mark = p?.mark, u = v ?? m?.uci, last = u && [u.slice(0, 2), u.slice(2, 4)];
     const review = this.stage === 'review', sug = review ? this.suggest(p, c) : null, arrows = (sug?.uci ?? []).map((x, i) => [x.slice(0, 2), x.slice(2, 4), SUGGEST[i]]).reverse();
@@ -344,7 +355,7 @@ const an = {
   input() {
     const me = settings.user.toLowerCase(), col = { win: ['+', 'var(--best)'], loss: ['−', 'var(--blunder)'], draw: ['=', 'var(--draw)'] };
     const row = (i, r, title, sub) => `<button class="g" data-cc="${i}"><i style="background:${col[r][1]}">${col[r][0]}</i><span>${title}<br><small>${sub}</small></span></button>`;
-    const keep = $('#pgn')?.value ?? '';
+    const keep = $('#pgn')?.value ?? this.draft;
     view('input', `<div class="ph">${icon('best')}Game Analysis<button class="r" data-act="options" aria-label="Analysis settings" title="Analysis settings">${I.gear}</button></div><div class="scroll"><h3>Games from chess.com</h3><div class="pad"><form class="row" id="cc"><input id="user" style="flex:1" placeholder="Your chess.com username" value="${esc(settings.user)}" autocomplete="off"><button class="btn" style="flex:none">Load</button></form>
     ${this.months ? `<select data-month style="width:100%;margin-top:8px" aria-label="Month">${this.months.map((m) => `<option ${m === this.month ? 'selected' : ''}>${m}</option>`).join('')}</select>` : ''}</div>
     ${this.busy ? '<p class="status">Loading games…</p>' : '<div style="height:10px"></div>'}${(this.list ?? []).map((g, i) => { const bl = g.black.name.toLowerCase() === me, s = bl ? g.black : g.white, o = bl ? g.white : g.black, r = s.result === 'win' ? 'win' : o.result === 'win' ? 'loss' : 'draw'; return row(i, r, `${esc(o.name)} <em>(${o.rating})</em>`, `${esc(g.cls)}, ${new Date(g.time * 1000).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}`); }).join('')}${this.list && !this.list.length ? '<p class="status">No games this month.</p>' : ''}
