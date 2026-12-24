@@ -52,7 +52,7 @@ export const STYLE = {
   attack: { pool: 0.018, q: 0.035, k: 1.35, f: (x) => x.check * 1.2 + x.near * 0.35 + x.ring * 0.45 + x.storm * 1.5 - x.trade * 1.1 - x.queens * 1.8 + x.sac * 1.7 + x.sharp * 1.3 - x.castle * 0.2 },
   alien: { pool: 0.012, q: 0.045, k: 1.1, f: (x) => x.strike * 2 + x.sac * 3 + x.ring * 0.25 + x.check * 0.6 + x.near * 0.15 - x.trade * 0.9 - x.queens * 1.2 + x.sharp * 1.2 },
 };
-export const HUMAN_STYLES = ['attack', 'alien'];
+export const HUMAN_STYLES = ['normal', 'attack', 'alien']; // normal — чистая Maia: характера в STYLE нет, ходит как человек своего рейтинга
 /** Вероятности ходов в этом стиле, в том же порядке, что legal. */
 export async function styled(r, style, elo) {
   const { c, legal, fens } = r, top = legal[0].p, st = STYLE[style], cut = st ? Math.min(top, Math.max(st.pool * 0.6, top * st.pool)) : Math.max(0.01, top * 0.04), pool = legal.filter((x) => x.p >= cut).slice(0, 12), w = new Map(pool.map((x) => [x, Math.pow(x.p, 1.15)]));
