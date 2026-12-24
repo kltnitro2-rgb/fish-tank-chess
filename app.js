@@ -476,8 +476,8 @@ document.addEventListener('pointerdown', (e) => {
 });
 
 const space = sky($('#sky canvas')), TABS = ['play', 'analysis', 'best', 'train'];
-const tr = trainer({ board, view, patch, esc, I, icon, store, sfx, still, on: () => tab === 'train' && pl.lib, pairs, reveal, START }); tr.knock = (m) => { board.fx(m); knock(m); };
-const pl = planner({ board, view, patch, esc, I, icon, store, sfx, on: () => tab === 'train' && !pl.lib, pairs, reveal, START }); pl.knock = tr.knock;
+const tr = trainer({ board, evalbar, view, patch, esc, I, icon, store, sfx, still, on: () => tab === 'train' && pl.lib, pairs, reveal, START }); tr.knock = (m) => { board.fx(m); knock(m); };
+const pl = planner({ board, evalbar, view, patch, esc, I, icon, store, sfx, on: () => tab === 'train' && !pl.lib, pairs, reveal, START }); pl.knock = tr.knock;
 setInterval(() => play.tick(), 100); addEventListener('pagehide', () => { if (play.g?.tc && !play.g.result) { clock.freeze(play.g, play.now.turn()); play.keep(); } });
 if (play.g?.tc && play.g.at != null) play.g.at = Date.now(); // пока страница была закрыта, часы стояли
 function toggles() { const on = settings.sound, sw = (e, v) => { e.classList.toggle('on', v); e.ariaChecked = v; }; $('#snd').innerHTML = I.snd(on && settings.vol) + (on ? 'Sound on' : 'Sound off'); $('#mix').innerHTML = `<i>${I.gear}</i><i>${I.snd(on && settings.vol)}</i>`;

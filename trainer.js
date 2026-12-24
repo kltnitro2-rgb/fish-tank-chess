@@ -2,7 +2,7 @@
 // Линия учится в два прохода: сначала со стрелками, потом по памяти. Засчитана, когда по памяти сыграна без ошибок.
 import { Chess } from './chess.js';
 const uci = (s) => s.match(/[a-h][1-8][a-h][1-8][qrbn]?(?=$|[a-h][1-8])/g) ?? [], mv = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }), pre = (l, u) => u.every((x, i) => l.u[i] === x);
-export const trainer = ({ board, view, patch, esc, I, icon, store, sfx, still, on, pairs, reveal, START }) => ({
+export const trainer = ({ board, evalbar, view, patch, esc, I, icon, store, sfx, still, on, pairs, reveal, START }) => ({
   db: null, all: false, rare: false, q: '', o: null, side: null, L: [], goal: null, phase: null, u: [], miss: 0, slip: 0, done: false, msg: null, t: 0,
   get prog() { return store.get('course', {}); },
   got(name = this.o?.name, side = this.side) { return new Set(this.prog[name + '|' + side] ?? []); },
@@ -42,7 +42,7 @@ export const trainer = ({ board, view, patch, esc, I, icon, store, sfx, still, o
   back() { if (this.goal) return this.plan(); clearTimeout(this.t); this.o = null; board.flip(false); this.render(); },
   render() {
     if (!on()) return; const c = this.goal ? this.chess() : new Chess(), last = this.goal && this.u.at(-1), go = this.goal && !this.done, w = go && this.mine && (this.phase === 'learn' || this.miss > 1) && this.want; board.sel = null;
-    board.set(c.fen(), { last: last && [last.slice(0, 2), last.slice(2, 4)], arrows: w ? [[w.slice(0, 2), w.slice(2, 4), '#96bc4b']] : [] });
+    board.set(c.fen(), { last: last && [last.slice(0, 2), last.slice(2, 4)], arrows: w ? [[w.slice(0, 2), w.slice(2, 4), '#96bc4b']] : [] }); evalbar(null, false);
     if (this.fx) { const m = this.fx; this.fx = null; this.knock(m); }
     const strip = (you) => `<img class="av" src="./avatars/${you ? 'you' : 'max'}.svg" alt=""><div><b>${you ? 'You' : 'Opening book'}</b></div>`;
     for (const [id, you] of [['#top', false], ['#bottom', true]]) { const e = document.querySelector(id); patch(e, strip(you)); e.classList.toggle('turn', !!go && this.mine === you); }
