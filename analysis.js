@@ -39,6 +39,12 @@ export async function evalPosition(engine, { startFen, moves, movetime, signal, 
 const moveAcc = (before, after) => after >= before ? 100
   : Math.max(0, Math.min(100, 103.1668100711649 * Math.exp(-0.04354415386753951 * (before - after)) - 3.166924740191411 + 1));
 
+// Когда партия уже решена, шансы на победу упираются в 0 или 100, и отданная ладья на них не видна. Поэтому рядом есть вторая,
+// пологая шкала по самой оценке: около равенства она всегда мягче обычной, а при большом перевесе продолжает замечать потери.
+const GRADES = ['best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'], grade = (loss) => loss <= 2 ? 1 : loss <= 5 ? 2 : loss <= 10 ? 3 : loss <= 20 ? 4 : 5;
+const points = (e, col) => { const x = e.over && e.winner ? (e.winner === 'w' ? 3000 : -3000) : e.mate != null ? (e.mate > 0 ? 3000 : -3000) : Math.max(-3000, Math.min(3000, e.cp ?? 0)); return col === 'w' ? x : -x; };
+const soft = (x) => 100 / (1 + Math.exp(-0.0013 * x));
+
 /** Категория хода. a — позиция до, b — после, prevLoss — потеря соперника предыдущим ходом, bk — что о ходе знает дебютная база, open — все ходы до него были книжными. */
 function classify(m, a, b, prev, prevLoss, bk, open) {
   const pov = (w) => m.color === 'w' ? w : 100 - w;
@@ -58,7 +64,13 @@ function classify(m, a, b, prev, prevLoss, bk, open) {
   const recapture = prev && m.captured && prev.captured && prev.to === m.to;
   if (isBest && !recapture && alt && best - altWin >= 12 && altWin < 75 && best >= 40) return res('great');
   if (prevLoss >= 10 && best >= 65 && loss >= 10 && after <= 65 && after >= 30) return res('miss');
-  return res(isBest || loss < 0.3 ? 'best' : loss <= 2 ? 'excellent' : loss <= 5 ? 'good' : loss <= 10 ? 'inaccuracy' : loss <= 20 ? 'mistake' : 'blunder');
+  if (isBest) return res('best');
+  // Ход есть среди вариантов движка — верим и той оценке: два отдельных поиска в решённой позиции легко расходятся на пару очков.
+  const own = a.lines.find((l) => l.uci === m.lan), now = Math.max(points(b.eval, m.color), own ? points(own, m.color) : -3000), was = points(a.eval, m.color), fall = soft(was) - soft(now);
+  if (loss < 0.3 && was - now <= 10) return res('best');
+  // Просто отдал фигуру, и соперник её берёт: это ошибка, даже если партия и так решена. Мат на доске важнее фигуры.
+  let gift = 0; if (was - now > 60 && now > -3000 && now < 3000) { const e = exposure(new Chess(m.before), m, true); if (e.net >= 2 && b.lines[0]?.uci.slice(2, 4) === e.square) gift = e.net >= 4 ? 5 : 4; }
+  return res(GRADES[Math.max(grade(loss), Math.min(grade(fall), after >= 90 ? 3 : 5), gift)]); // выигрыш остался выигрышем: без отданной фигуры строже неточности не судим
 }
 
 const NAME = { p: 'a pawn', n: 'a knight', b: 'a bishop', r: 'a rook', q: 'the queen' };
