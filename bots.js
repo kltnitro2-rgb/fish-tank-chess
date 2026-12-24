@@ -49,7 +49,7 @@ export async function botMove(engine, o) {
 // ── Fortress Fish: глухая оборона без разменов, удар только после ошибки соперника ──
 // Пока позиция около равенства, из почти равных по силе ходов берём самый надёжный. Перевес от strike и выше значит, что соперник ошибся:
 // тогда ищем ход, на который у него всего один хороший ответ. slack и cp ограничивают уступку: проценты у края шкалы не видят потерь.
-const F = { wide: 8, slack: 2, cp: 20, floor: 46, strike: 62, sure: 90, trade: 5, offer: 2, king: 0.1, loose: 0.5, again: 2.5, only: 0.1 }; // подобрано test/trades.mjs
+const F = { deep: 0.55, look: 0.2, wide: 4, slack: 1.6, cp: 16, floor: 46.5, strike: 62, sure: 90, trade: 5, offer: 2, king: 0.1, loose: 0.5, again: 2.5, only: 0.1 }; // подобрано test/trades.mjs
 const key = (c) => c.fen().split(' ').slice(0, 4).join(' ');
 function risk(c, line, seen) { // чем меньше, тем спокойнее позиция после хода
   const me = c.turn(), foe = me === 'w' ? 'b' : 'w', q = new Chess(c.fen()); let r = 0;
@@ -64,16 +64,19 @@ function risk(c, line, seen) { // чем меньше, тем спокойнее
 }
 async function fortress({ c, search, done, pure, movetime, legal, moves }) {
   const calm = +c.fen().split(' ')[4]; if (calm > 50 || c.moveNumber() > 80) return pure(); // топтаться хватит
-  const v = (await search({ movetime: movetime * 0.5, multipv: Math.min(F.wide, legal.length) })).lines, best = v[0], top = win(best); if (!best) return pure();
+  // Сначала расчёт в полную глубину, как у обычного Stockfish: он находит лучший ход и честную оценку. Память движка общая, и сравнение ходов начинается уже с этой глубины.
+  const deep = await search({ movetime: movetime * F.deep }), main = deep.lines.find((l) => l.pv[0] === deep.bestmove) ?? deep.lines[0]; if (!main) return pure();
+  if (main.mate == null && win(main) < F.floor + 0.5) { const r = await search({ movetime: movetime * (1 - F.deep) }); return done(r.bestmove, r.lines.find((l) => l.pv[0] === r.bestmove) ?? r.lines[0]); } // трудная защита: только сила
+  const v = (await search({ movetime: movetime * F.look, multipv: Math.min(F.wide, legal.length) })).lines, best = v.find((l) => l.pv[0] === main.pv[0]) ?? main, top = win(main); if (!v.includes(best)) v.unshift(best);
   if (best.mate != null || top >= F.sure || top < F.floor + 0.5) { // мат, лёгкий выигрыш или трудная защита: только сила
-    const r = await search({ movetime: movetime * 0.5 }); return done(r.bestmove, r.lines.find((l) => l.pv[0] === r.bestmove) ?? r.lines[0]); }
+    const r = await search({ movetime: movetime * (1 - F.deep - F.look) }); return done(r.bestmove, r.lines.find((l) => l.pv[0] === r.bestmove) ?? r.lines[0]); }
   const slack = Math.max(0.5, Math.min(F.slack, top - F.floor)), fits = (l, b) => l.mate == null && win(b) - win(l) <= slack && b.cp - l.cp <= F.cp; let cand = v.filter((l) => fits(l, best));
   if (top >= F.strike) { // удар: сколько у соперника хороших ответов
     cand = cand.slice(0, 4); for (const l of cand) { const q = new Chess(c.fen()); q.move(mvo(l.pv[0])); const n = q.moves().length; let gap = 30;
-      if (n > 1) { const [a, b] = (await search({ moves: [...moves, l.pv[0]], legal: n, movetime: movetime * 0.04, multipv: 2 })).lines; gap = a && b ? Math.min(30, win(a) - win(b)) : 0; } l.score = win(l) + gap * F.only; }
+      if (n > 1) { const [a, b] = (await search({ moves: [...moves, l.pv[0]], legal: n, movetime: movetime * 0.03, multipv: 2 })).lines; gap = a && b ? Math.min(30, win(a) - win(b)) : 0; } l.score = win(l) + gap * F.only; }
   } else { const seen = new Set(); for (const m of c.history({ verbose: true })) seen.add(m.before.split(' ').slice(0, 4).join(' ')); if (top < 48) seen.clear(); for (const l of cand) l.score = win(l) - risk(c, l, seen); }
   const pick = cand.sort((a, b) => b.score - a.score)[0]; if (pick === best) return done(best.pv[0], best);
-  const two = (await search({ movetime: movetime * 0.34, searchmoves: [best.pv[0], pick.pv[0]], multipv: 2 })).lines, x = two.find((l) => l.pv[0] === pick.pv[0]); // последняя проверка вдвоём
+  const two = (await search({ movetime: movetime * (1 - F.deep - F.look), searchmoves: [best.pv[0], pick.pv[0]], multipv: 2 })).lines, x = two.find((l) => l.pv[0] === pick.pv[0]); // последняя проверка вдвоём
   return x && fits(x, two[0]) ? done(x.pv[0], x) : done(two[0].pv[0], two[0]);
 }
 
