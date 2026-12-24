@@ -11,7 +11,7 @@ import * as clock from './clock.js';
 import * as lad from './ladder.js';
 import { trainer } from './trainer.js';
 import { planner } from './planner.js';
-import { gameStats, rating, grade } from './stats.js';
+import { gameStats, grade } from './stats.js';
 const $ = (s, r = document) => r.querySelector(s), panel = $('#panel');
 const view = (key, html) => (document.documentElement.dataset.view = /^game\d/.test(key) ? 'game' : /^(planrep|course|drill)/.exec(key)?.[0] ?? key, 0) || patch(panel, `<div class="view" data-key="${key}">${html}</div>`);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -330,7 +330,7 @@ const an = {
     <span>Accuracy</span><span class="ac">${a?.w ?? '…'}</span><span></span><span class="ac b">${a?.b ?? '…'}</span></div><hr>
     <div class="sum" data-key="kinds">${kinds.map((k) => `<span>${NAMES[k]}</span><span class="k" style="color:var(--${k})">${cnt.w[k] || 0}</span>${icon(k)}<span class="k" style="color:var(--${k})">${cnt.b[k] || 0}</span>`).join('')}</div>
     <button class="fold ${full ? 'up' : ''}" data-toggle="full" aria-label="${full ? 'Show fewer move types' : 'Show all move types'}">${I.down}</button><hr>
-    <div class="sum" data-key="rating" title="An estimate based on accuracy in this one game"><span>Game Rating</span><span class="ac">${a ? rating(a.w) ?? '–' : '…'}</span><span></span><span class="ac b">${a ? rating(a.b) ?? '–' : '…'}</span></div>
+    <div class="sum" data-key="rating" title="An estimate from this one game, on the Lichess scale. Chess.com ratings are usually lower"><span>Game Rating</span><span class="ac">${S ? S.w.rating ?? '–' : '…'}</span><span></span><span class="ac b">${S ? S.b.rating ?? '–' : '…'}</span></div>
     <h2>Advanced Statistics</h2><div class="sum adv" data-key="adv"><span>Opening</span>${gr('opening')}<span>Tactics</span>${gr('tactics')}<span>Strategy</span>${gr('strategy')}</div>
     <button class="allst" data-act="allstats" ${S ? '' : 'disabled'}>${I.bars}${this.more ? 'Hide statistics' : 'View all statistics'}</button>
     ${this.more && S ? `<div class="sum adv" data-key="more"><span>Opening accuracy</span>${num('opening', pct)}<span>Middlegame accuracy</span>${num('middlegame', pct)}<span>Endgame accuracy</span>${num('endgame', pct)}<span>Tactics found</span>${num('found')}<span>Top moves</span>${num('top')}<span>Average loss per move</span>${num('lost')}<span>Longest clean streak</span>${num('streak')}</div>` : ''}<div style="height:14px"></div></div>

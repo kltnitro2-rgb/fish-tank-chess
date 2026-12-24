@@ -1,9 +1,14 @@
 // Статистика партии по оценкам ходов. Чистые функции: на входе ходы и marks (loss — потеря шансов на победу в процентах).
 const acc = (loss) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354415 * loss) - 2.1669));
 const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-// Рейтинг партии — прикидка по точности. Точки подобраны на глаз, это не формула chess.com.
-const SCALE = [[0, 100], [45, 100], [55, 300], [65, 700], [75, 1200], [82, 1650], [88, 2050], [93, 2450], [97, 2850], [100, 3200]];
-export function rating(a) { if (a == null) return null; const i = Math.max(1, SCALE.findIndex(([x]) => x >= a)), [x0, y0] = SCALE[i - 1], [x1, y1] = SCALE[i]; return Math.round((y0 + (y1 - y0) * (a - x0) / (x1 - x0)) / 50) * 50; }
+// Рейтинг партии по шкале Lichess. Подобран по партиям людей с известным рейтингом (Lichess, 2013-01) и партиям Maia, см. test/rating.mjs.
+// Берём только живые ходы: не из книги, не единственные и пока партия не решена. Чем их меньше, тем ближе ответ к середине, 1300.
+const FIT = { a: -3.291, b: 0.000975, v: 4.387, mid: 1300, sd: 550 };
+export function rating(marks) {
+  const l = marks.filter((k) => k && k.cls !== 'forced' && k.cls !== 'book' && k.best > 10 && k.best < 90); if (l.length < 3) return null;
+  const y = -avg(l.map((k) => Math.sqrt(k.loss))), sure = FIT.b ** 2 * l.length / FIT.v, prior = 1 / FIT.sd ** 2;
+  return Math.max(100, Math.min(3200, Math.round(((y - FIT.a) / FIT.b * sure + FIT.mid * prior) / (sure + prior) / 50) * 50));
+}
 export const grade = (a) => a == null ? null : a >= 95 ? 'best' : a >= 89 ? 'excellent' : a >= 79 ? 'good' : a >= 66 ? 'inaccuracy' : a >= 50 ? 'mistake' : 'blunder';
 const men = (fen) => (fen.split(' ')[0].match(/[nbrq]/gi) ?? []).length;
 const BAD = ['inaccuracy', 'miss', 'mistake', 'blunder'], TOP = ['brilliant', 'great', 'best', 'book'];
@@ -18,7 +23,7 @@ export function gameStats(moves, marks) {
     const of = (f) => { const l = free.filter(f); return avg(l.map((m) => acc(m.k.loss))); }, tac = free.filter(sharp);
     let run = 0, streak = 0; for (const m of all) { run = BAD.includes(m.k.cls) ? 0 : run + 1; streak = Math.max(streak, run); }
     out[col] = {
-      n: all.length, opening: of((m) => phase(m) === 'open'), tactics: of(sharp), strategy: of((m) => !sharp(m) && phase(m) !== 'open'),
+      n: all.length, rating: rating(all.map((m) => m.k)), opening: of((m) => phase(m) === 'open'), tactics: of(sharp), strategy: of((m) => !sharp(m) && phase(m) !== 'open'),
       middlegame: of((m) => phase(m) === 'mid'), endgame: of((m) => phase(m) === 'end'),
       found: tac.length ? `${tac.filter((m) => m.k.loss <= 2).length}/${tac.length}` : null,
       top: all.length ? Math.round(all.filter((m) => TOP.includes(m.k.cls)).length / all.length * 100) + '%' : null,
