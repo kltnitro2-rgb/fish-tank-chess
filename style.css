@@ -164,3 +164,66 @@ h3 .rt{float:right;font-weight:600}.pk{display:flex;align-items:center;gap:12px;
 .sb{margin:7px 0 0;font-size:12.500px;color:#6b6278;font-weight:600}
 
 #mixer [hidden]{display:none!important}
+
+/* ── Телефон: как в приложении chess.com. Страница не прокручивается, доска всегда на месте, меню и главные кнопки внизу ── */
+.pho{display:none!important}.xtra{display:contents}
+@media (max-width:600px),(max-width:1000px) and (orientation:portrait){
+:root{--c:300px;--nav:56px;--safe:env(safe-area-inset-bottom,0px);--sq:round(down,max(20px,min(100vw/8,(100dvh - var(--safe) - var(--c))/8)),1px)}
+html,body{height:100dvh;overflow:hidden;overscroll-behavior:none}body{flex-direction:column}.pho{display:flex!important}
+main{flex:1;min-height:0;display:flex;flex-flow:column nowrap;align-items:center;justify-content:flex-start;padding:0;gap:0;overflow:hidden}
+aside,.view,.table{display:contents}.table::before{display:none}main>*,.view>*{flex:none}
+.view>*{order:7;width:100%}.view>:is(.ph,.tabs,.bar,.lhead,.steps,.result){order:1}.view>.coach{order:2}#top{order:3}.evalbar{order:4}#board{order:5}#bottom{order:6}.view>.foot{order:9}
+.ph{height:44px;font-size:17px}.ph button{padding:11px 12px}.ph .l{left:2px}.ph .r{right:2px}.ph .r2{right:44px}
+.strip{width:100%;height:42px;padding:0 10px}.strip .av{width:32px;height:32px}.strip .clk{height:32px;min-width:104px;font-size:19px}.strip .say{padding:5px 11px}.strip.turn .av{box-shadow:0 0 0 2px var(--accent)}
+.strip>div{min-width:0}.strip b{white-space:nowrap}.strip:has(.clk) .say{display:none}
+#top{margin-top:auto}#bottom{margin-bottom:auto}
+.board{border-radius:0}.fx{max-width:none}
+/* Оценка — тонкая полоса над доской, белые слева */
+.evalbar{width:calc(var(--sq)*8);height:7px;border-radius:0;box-shadow:none}.evalbar.off{display:none}.evalbar i{transform:scaleX(var(--ev,.5))!important;transform-origin:left!important}.evalbar span{display:none}
+/* Меню внизу */
+nav{order:2;width:100%;height:calc(var(--nav) + var(--safe));padding:0 4px var(--safe);background:var(--head);border-top:1px solid var(--line);flex-direction:row;align-items:stretch}
+nav .logo,nav .grow,nav .eng,nav :is(#snd,#evb,#mot){display:none}nav button[data-tab],.sndrow #mix{flex:1;width:auto;height:100%;margin:0;padding:0;flex-direction:column;justify-content:center;gap:3px;font-size:11px;font-weight:700;color:var(--dim)}
+nav button[data-tab] :is(svg,img){width:24px;height:24px;margin:0;opacity:.55;filter:grayscale(.7)}nav button[data-tab] img{scale:1.35}nav button.on :is(svg,img){opacity:1;filter:none}nav button[data-tab].on{color:#fff}nav button:hover{background:none}
+.sndrow{flex:1;margin:0}#mix i{display:grid}#mix i+i{display:none}#mix svg{width:24px}#mix::after{content:"Settings"}
+#mixer{inset:auto 0 0;width:100%;max-width:none;border-radius:16px 16px 0 0;border-width:1px 0 0;padding:12px 4px calc(16px + var(--safe));translate:0 40px}#mixer::backdrop{background:#0007}.sw{min-height:46px;font-size:15px}
+#toast{bottom:calc(var(--nav) + var(--safe) + 74px);width:max-content;max-width:92vw;pointer-events:none}
+/* Экраны без доски: на весь экран, главная кнопка внизу */
+html:is([data-view=setup],[data-view=games],[data-view=ladder],[data-view=input],[data-view=options],[data-view=report],[data-view=plan],[data-view=planset],[data-view=planhome],[data-view=planrep],[data-view=train],[data-view=course]){& :is(.strip,.evalbar,#board){display:none}& main{background:#27252bb8}& .view>.scroll{flex:1;min-height:0}}
+.foot{padding:10px 12px;background:var(--head)}.go{height:52px;font-size:20px}.scroll{scrollbar-width:none;overscroll-behavior:contain}.scroll::-webkit-scrollbar{display:none}
+.tabs{height:54px}.setup{padding:14px 14px 0}.setup .go{order:9;position:sticky;bottom:10px;margin:auto 0 10px;box-shadow:var(--golit),0 0 0 10px #27252b;z-index:2;flex:none}.setup .stys{margin-top:14px}.setup .big{height:52px}.setup .stys:has(>:nth-child(4)){display:grid;grid-template-columns:1fr 1fr;& .sty{padding:0 8px}}.setup .about{margin:8px 0 0}.cols{margin:10px 0}.setup .note.low{padding:0 10px 18px}
+.view>.note.low{background:var(--head);padding:8px 20px}.h,.g{min-height:56px}#user,#pgn,#fen,#opq,select{font-size:16px}
+/* Ходы — одна строка, листается вбок */
+.view .scroll:has(>.moves){flex:none;height:36px;max-height:none;overflow:auto hidden;margin:0!important;background:var(--head)}
+.view .scroll>.moves{display:flex;align-items:center;height:36px;padding:0 10px;font-size:14px;width:max-content}.moves>*{min-height:0}.scroll>.moves>*{flex:none;padding:4px 6px;margin:0}.scroll>.moves>span:empty{display:none}.moves .n{padding:0 0 0 7px;font-size:12.5px}.moves .ic{position:static;width:17px;height:17px}.moves button.on{box-shadow:none;background:#5d546c}
+.moves .var{border-left:0;padding:0 4px!important;border-radius:5px;background:#7f96bd2e;flex-wrap:nowrap}.moves .var button{white-space:nowrap}
+/* Тренер: высота одна и та же, доска не прыгает */
+.coach{padding:8px 12px;gap:10px;height:108px;background:var(--panel)}.coach>img{width:46px;height:46px}.bub{min-height:0;height:100%;padding:7px 11px;font-size:14px;line-height:1.35;overflow:auto;scrollbar-width:none}.bub::before{display:none}.bub .t{margin-bottom:1px}.bub p{margin:3px 0 0}
+/* Партия */
+html[data-view=game]{--c:284px;&:has(.result){--c:344px}
+& .view>.scroll{order:2;flex:none;height:36px;background:var(--head)}& .status{margin:0;padding:8px 14px;font-size:13px}& .view>.status{display:none}
+& .foot{display:flex;flex-wrap:wrap;gap:0;padding:0;height:58px}& .foot>*{display:contents}& .foot .btn{flex:1;height:58px;flex-direction:column;gap:3px;font-size:11px;background:none;box-shadow:none;padding:0;color:var(--dim2)}& .foot .btn svg{width:22px;height:22px}
+& :is([data-nav=first],[data-nav=last]){display:none}& [data-nav=prev]::after{content:"Back"}& [data-nav=next]::after{content:"Forward"}& [data-nav]{order:3}
+&:has(.result){& .foot{height:auto;padding:8px 0 0}& .foot .go{flex:0 0 calc(100% - 24px);margin:0 12px;width:auto;height:48px}& .foot .btn{height:52px}& .view>.ph{display:none}}
+& .result{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 10px;margin:0;border-radius:0;padding:6px 12px;min-height:44px;background:var(--head)}& .result b{font-size:18px}& .result span{font-size:13.5px}}
+/* Разбор */
+html[data-view=review]{--c:348px;& .coach{height:96px}& .strip{height:32px}& .strip .av{width:24px;height:24px}& .strip>div{display:flex;align-items:center;gap:8px;min-width:0}& .strip .clk{height:26px;font-size:16px;min-width:88px}
+& nav,& .foot{display:none}& main{padding-bottom:var(--safe)}& .rvb{order:9;background:var(--head);padding:8px 10px!important;gap:8px}& .rvb .btn{height:46px;min-height:0;flex:1}& .rvb .btn.pho{flex:0 0 50px;padding:0}& .rvb .btn.pho svg{width:22px}& .rvb .go{flex:2!important}
+& .xtra{display:block;order:7;flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:none;width:100%}& .sug{margin:5px 10px;width:calc(100% - 20px);padding:3px 9px}& .lines{min-height:0;margin-bottom:4px}& .rvg{order:8;padding:0 10px 6px!important}& .graph{height:40px}}
+html:is([data-view=report],[data-view=options],[data-view=course],[data-view=planrep],[data-view=planset],[data-view=drill],[data-view=plandrill]):has(.ph .l){& nav{display:none}& main{padding-bottom:var(--safe)}}
+@media (max-height:739px){html[data-view=review] .rvg{display:none}}
+/* Best Move */
+html[data-view=best]{--c:352px;& .view>.ph{display:none}& .tabs{height:44px}& .tabs button{flex-direction:row;gap:8px;font-size:14px}& .strip{height:46px;padding:0 8px}& .strip:has(.pal.off){display:none}& .pal{gap:5px}& .pal button{height:40px}& .pal img{width:34px}
+& #top,& #bottom{margin-block:0}& .view>.scroll{flex:1;min-height:0;display:flex;flex-direction:column}& .view>.scroll>*{flex:none}& .hint{order:2;margin:10px 14px;font-size:13.5px}& .hint:is(.you,.bad){order:0}& .lines{order:1}& h3{margin-top:8px}
+& .foot{display:flex;flex-wrap:wrap;gap:8px;padding:7px 10px}& .foot>.row{display:contents}& .foot .btn{flex:1!important;height:46px!important;width:auto!important;margin:0!important;min-height:0;padding:0 6px}& .foot .go{height:46px;margin:0!important;flex:0 0 100%}
+& .sides img{width:28px;display:inline;vertical-align:middle;margin:0 4px 0 0}& .sides button{padding:4px}& .ans{margin:8px 10px 6px;padding:6px 10px}& .ans img{width:36px;height:36px}& .ans b{font-size:19px}}
+/* Тренировка дебютов */
+html:is([data-view=drill],[data-view=plandrill]){--c:332px;& :is(.strip,.evalbar){display:none}& #board{margin-top:auto}& .view>.scroll{height:36px}& .view>.pad:not(.lhead,.steps):has(.pbar){order:6;padding:6px 12px;margin-bottom:auto}& .lhead{padding:4px 12px;font-size:14px;background:var(--panel)}& .lhead b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}& .steps{padding:4px 12px 0;background:var(--panel)}& .steps i{padding:3px}
+& .foot{display:flex;gap:8px;padding:8px 10px}& .foot>.row{display:contents}& .foot .btn{flex:1;height:46px}& .foot .go{flex:1.6;width:auto!important;margin:0!important;height:46px;font-size:15px;line-height:1.15;padding:0 8px}}
+}
+/* Телефон боком: доска слева, панель справа */
+@media (min-width:601px) and (max-width:1000px) and (orientation:landscape){
+:root{--sq:round(down,min((100dvh - 80px)/8,(100vw - 380px)/8),1px)}body{flex-direction:row;height:100dvh;overflow:hidden}
+nav{flex-direction:column;width:64px;padding:4px 0;align-items:stretch}nav .logo,nav .grow{display:none}nav button[data-tab]{flex:1;flex-direction:column;justify-content:center;gap:1px;padding:0;font-size:10px;height:auto}nav button[data-tab] :is(svg,img){width:22px;margin:0}.sndrow{margin:0;justify-content:center}
+main{flex-wrap:nowrap;padding:4px 6px;gap:6px;overflow:hidden;justify-content:flex-start}.strip{height:34px}.strip .av{width:28px;height:28px}.strip .clk{height:28px;font-size:17px;min-width:90px}.pal button{height:32px}.pal img{width:28px}.table::before{inset:34px 0}
+aside{flex:1;width:auto;max-width:none;min-height:0;overflow:auto}.ph{height:40px}.tabs{height:48px}.coach{padding:8px}.foot{padding:7px}.go{height:42px;font-size:17px}.btn{min-height:36px}.nav .btn{height:36px}.view{min-height:min-content}.view>.scroll{min-height:110px}#mixer{inset:auto auto 8px 70px}
+}

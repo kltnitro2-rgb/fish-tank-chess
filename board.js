@@ -255,7 +255,7 @@ export class Board {
   askPromo(from, to) {
     const p = this.pcs.get(from), [x, y] = this.xy(to), el = div('promo' + (y ? ' up' : ''), this.el); div('dim', this.el);
     el.style.left = x * 12.5 + '%'; this.promo = { el, from, to, p }; this.hideVictim(true); p.shown = to; this.place(p);
-    for (const t of 'qnrb') { const b = document.createElement('button'); b.ariaLabel = { q: 'Queen', n: 'Knight', r: 'Rook', b: 'Bishop' }[t]; b.style.backgroundImage = `url(./pieces/${p.type[0]}${t.toUpperCase()}.svg)`; b.onclick = () => { this.closePromo(true); this.onMove(from + to + t); if (p.shown && this.pcs.get(from) === p) { p.shown = null; this.place(p, 'back'); } }; el.append(b); }
+    for (const t of 'qnrb') { const b = document.createElement('button'); b.ariaLabel = { q: 'Queen', n: 'Knight', r: 'Rook', b: 'Bishop' }[t]; b.style.backgroundImage = `url(./pieces/${p.type[0]}${t.toUpperCase()}.svg)`; let own = false; b.onpointerdown = () => { own = true; }; b.onclick = (e) => { if (e.detail && !own) return; this.closePromo(true); this.onMove(from + to + t); if (p.shown && this.pcs.get(from) === p) { p.shown = null; this.place(p, 'back'); } }; el.append(b); }
     this.draw();
   }
   closePromo(keep) {

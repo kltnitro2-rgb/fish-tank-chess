@@ -54,15 +54,15 @@ class Sky {
   // Камера догоняет мышь пружиной; push — толчок вбок при смене вкладки
   step(dt) {
     this.t += dt; const c = this.cam; c.vx += ((this.aim.x - c.x) * 9 - c.vx * 5.2) * dt; c.vy += ((this.aim.y - c.y) * 9 - c.vy * 5.2) * dt; c.x += c.vx * dt; c.y += c.vy * dt; this.sy += (this.scroll - this.sy) * Math.min(1, dt * 9);
-    if ((this.next -= dt) <= 0) { this.shoot(); if (Math.random() < .18) this.shoot(); this.next = R(5, 12); }
+    
     for (const s of this.shots) s.t += dt; this.shots = this.shots.filter((s) => s.t < s.life);
   }
   draw() {
     if (this.lost || !this.w) return; const { g, gl, w, h, W, H, cam, t } = this; this.n = 0; if (g) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cv.width, this.cv.height); }
-    const v = Math.max(w, h); for (const [c, x, y, r, a, s, p] of [['#8a68cc', .62, .2, .56, .16, .067, 0], ['#a4659a', .16, .8, .54, .2, .053, 2]]) { const q = v * r * (1 + .1 * Math.sin(t * s * 1.7 + p)); this.put('cloud', c, x * w + Math.sin(t * s + p) * w * a - cam.x * 14, y * h + Math.cos(t * s * .8 + p) * h * a - cam.y * 11, q * 2, q * 2, 1); }
-    const flow = t * 36, sway = Math.sin(t * .11) * 40, mod = (v, n) => ((v % n) + n) % n;
+    const v = Math.max(w, h); for (const [c, x, y, r, a, s, p] of [['#8a68cc', .62, .2, .56, .16, .067, 0], ['#a4659a', .16, .8, .54, .2, .053, 2]]) { const q = v * r * (1 + .1 * Math.sin(t * s * 1.7 + p)); this.put('cloud', c, x * w, y * h, q * 2, q * 2, 1); }
+    const flow = t * 36, sway = 0, mod = (v, n) => ((v % n) + n) % n;
     for (const s of this.stars) {
-      const k = .12 + s.z, x = mod(s.x * W - (flow + cam.x * 58) * k, W) - M, y = mod(s.y * H + (flow * .34 + sway - cam.y * 44 - this.sy * .35) * k, H) - M; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      const k = .5, x = mod(s.x * W - (flow + cam.x * 58) * k, W) - M, y = mod(s.y * H + (flow * .34 + sway - cam.y * 44 - this.sy * .35) * k, H) - M; if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
       const pulse = 1 - s.tw * (.5 + .5 * Math.sin(t * s.f * 2 + s.p)); 
       // быстрый пролёт камеры чуть вытягивает звезду в штрих
       const v = Math.min(3.5, Math.abs(cam.vx) * k * .5), q = s.r * (s.big ? .86 + pulse * .2 : 1); this.put(s.big ? 'big' : 'small', s.c, x, y, q * 2 * (1 + v), q * 2, s.a * pulse);
@@ -75,7 +75,7 @@ class Sky {
   }
   run(on) { this.on = on; if (!on || this.raf) return; let last = 0; // Каждый кадр монитора: 60, 144, 240 Гц — сколько есть. Скорость полёта от частоты не зависит
     const f = (n) => { this.raf = 0; if (!this.on) return this.draw(); const dt = last ? Math.min(.05, (n - last) / 1000) : 0; last = n; this.step(dt); this.draw(); this.frames = (this.frames ?? 0) + 1; this.raf = requestAnimationFrame(f); }; this.raf = requestAnimationFrame(f); }
-  on_({ size, aim, scroll, run, push }) { if (size) this.size(...size); if (aim) this.aim = { x: aim[0], y: aim[1] }; if (scroll != null) this.scroll = scroll; if (push && this.on) this.cam.vx += push; if (run != null) this.run(run); }
+  on_({ size, aim, scroll, run, push }) { if (size) this.size(...size); if (run != null) this.run(run); }
 }
 
 if (typeof document === 'undefined') { let sky; onmessage = ({ data }) => { if (data.cv) sky = new Sky(data.cv); if (data.ask) return postMessage({ frames: sky.frames ?? 0, x: sky.cam.x, stars: sky.stars.length, shots: sky.shots.length, gl: !!sky.gl, err: sky.gl?.getError() }); sky.on_(data); }; }
