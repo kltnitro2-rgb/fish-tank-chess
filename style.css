@@ -175,7 +175,7 @@ aside,.view,.table{display:contents}.table::before{display:none}main>*,.view>*{f
 .view>*{order:7;width:100%}.view>:is(.ph,.tabs,.bar,.lhead,.steps,.result){order:1}.view>.coach{order:2}#top{order:3}.evalbar{order:4}#board{order:5}#bottom{order:6}.view>.foot{order:9}
 .ph{height:44px;font-size:17px}.ph button{padding:11px 12px}.ph .l{left:2px}.ph .r{right:2px}.ph .r2{right:44px}
 .strip{width:100%;height:42px;padding:0 10px}.strip .av{width:32px;height:32px}.strip .clk{height:32px;min-width:104px;font-size:19px}.strip .say{padding:5px 11px}.strip.turn .av{box-shadow:0 0 0 2px var(--accent)}
-.strip>div{min-width:0}.strip b{white-space:nowrap}.strip:has(.clk) .say{display:none}
+.strip>div{min-width:0;overflow:hidden}.strip .clk{flex:none}.strip b{white-space:nowrap}.strip:has(.clk) .say{display:none}
 #top{margin-top:auto}#bottom{margin-bottom:auto}
 .board{border-radius:0}.fx{max-width:none}
 /* Оценка — тонкая полоса над доской, белые слева */
@@ -206,7 +206,7 @@ html[data-view=game]{--c:284px;&:has(.result){--c:344px}
 &:has(.result){& .foot{height:auto;padding:8px 0 0}& .foot .go{flex:0 0 calc(100% - 24px);margin:0 12px;width:auto;height:48px}& .foot .btn{height:52px}& .view>.ph{display:none}}
 & .result{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 10px;margin:0;border-radius:0;padding:6px 12px;min-height:44px;background:var(--head)}& .result b{font-size:18px}& .result span{font-size:13.5px}}
 /* Разбор */
-html[data-view=review]{--c:348px;& .coach{height:96px}& .strip{height:32px}& .strip .av{width:24px;height:24px}& .strip>div{display:flex;align-items:center;gap:8px;min-width:0}& .strip .clk{height:26px;font-size:16px;min-width:88px}
+html[data-view=review]{--c:348px;& .coach{height:96px}& .strip{height:32px}& .strip .av{width:24px;height:24px}& .strip b{line-height:17px;font-size:13.5px}& .cap{height:13px}& .cap img{width:14px;margin-right:-7px}& .cap span{margin-right:3px}& .cap em{font-size:11px;margin-left:3px}& .strip .clk{height:26px;font-size:16px;min-width:88px}
 & nav,& .foot{display:none}& main{padding-bottom:var(--safe)}& .rvb{order:9;background:var(--head);padding:8px 10px!important;gap:8px}& .rvb .btn{height:46px;min-height:0;flex:1}& .rvb .btn.pho{flex:0 0 50px;padding:0}& .rvb .btn.pho svg{width:22px}& .rvb .go{flex:2!important}
 & .xtra{display:block;order:7;flex:0 1 auto;min-height:0;overflow:auto;scrollbar-width:none;width:100%}& .sug{margin:5px 10px;width:calc(100% - 20px);padding:3px 9px}& .lines{min-height:0;margin-bottom:4px}& .rvg{order:8;padding:0 10px 6px!important}& .graph{height:40px}}
 html:is([data-view=report],[data-view=options],[data-view=course],[data-view=planrep],[data-view=planset],[data-view=drill],[data-view=plandrill]):has(.ph .l){& nav{display:none}& main{padding-bottom:var(--safe)}}
