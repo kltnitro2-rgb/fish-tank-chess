@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
 import { win, toWhite } from './engine.js';
 import { sacrifices } from './sacrifice.js';
-import { humanMove, HUMAN_STYLES } from './human.js';
+import { humanMove, HUMAN_STYLES } from './human.js'; import { alienBook, abducted } from './alien.js';
 
 export const STYLES = { stockfish: ['max', 'sac', 'brilliant'], human: HUMAN_STYLES };
 const mvo = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
@@ -19,11 +19,19 @@ function ponder({ left, inc }, ply, prob, n) {
   return Math.max(250, Math.min(budget * hard * (0.45 + Math.random() * 1.1), left * 0.12, 25000));
 }
 
+// Alien знает свой гамбит: сначала книга, а после жертвы коня — наказание за ошибку, если лучший ход заметно сильнее остальных. Обычные ходы выбирает Maia.
+async function alien(engine, c, { startFen, moves, signal }) {
+  const legal = c.moves().length, look = (x) => engine.search({ fen: startFen, moves, legal, signal, priority: true, ...x }), out = (l, prob) => { const w = win(l); return { move: l.pv[0], prob, win: c.turn() === 'w' ? w : 100 - w }; };
+  const u = alienBook(c); if (u) return out({ ...(await look({ movetime: 120, searchmoves: [u] })).lines[0], pv: [u] }, 0.9);
+  if (legal < 2 || !abducted(c)) return null; const [a, b] = (await look({ movetime: 350, multipv: 2 })).lines;
+  return a && b && (a.mate > 0 || (win(a) >= 45 && win(a) - win(b) >= 6)) ? out(a, 0.6) : null;
+}
+
 export async function botMove(engine, o) {
   const { startFen, moves, movetime, signal, style } = o, c = replay(startFen, moves);
   if (c.isGameOver()) throw new Error('The game is already over');
   if (o.engine === 'human') {
-    const t = Date.now(), r = await humanMove(engine, o.clock?.left < 20000 ? { ...o, style: 'normal' } : o), n = c.moves().length, wait = (o.pace ? o.pace : o.instant ? 0 : o.clock ? ponder(o.clock, moves.length, r.prob, n) : 350 + Math.random() * 600 + (1 - r.prob) * 1800) - (Date.now() - t);
+    const t = Date.now(), quick = o.clock?.left < 20000, r = (style === 'alien' && await alien(engine, c, o)) || await humanMove(quick ? { ...o, style: null } : o), n = c.moves().length, wait = (o.pace ? o.pace : o.instant ? 0 : o.clock ? ponder(o.clock, moves.length, r.prob, n) : 350 + Math.random() * 600 + (1 - r.prob) * 1800) - (Date.now() - t);
     if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     return { move: r.move, eval: { cp: Math.round(Math.log(r.win / (100 - r.win)) / 0.00368208), mate: null, win: r.win }, note: null };
   }

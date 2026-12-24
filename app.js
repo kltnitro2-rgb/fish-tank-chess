@@ -33,27 +33,29 @@ const I = { flag: svg('<path d="M6 21V4h12l-3 4.500 3 4.500H6" stroke-width="2.4
   clock: svg('<circle cx="12" cy="12" r="9" stroke-width="2.200"/><path d="M12 7v5l3 2" stroke-width="2.200"/>'), snd: (on) => svg('<path d="M4 9.500v5h3.500L12 19V5L7.500 9.500z" fill="currentColor" stroke-width="1.500"/>' + (on ? '<path d="M15.500 9q2 3 0 6M18.500 6.500q4 5.500 0 11" stroke-width="2"/>' : '<path d="M16 9.500l5 5m0-5l-5 5" stroke-width="2"/>')), wave: svg('<path d="M3 8h11M3 12h16M3 16h9" stroke-width="2.400"/>'), bars: svg('<path d="M7 20V9M12 20V4M17 20v-7"/>'),
   gear: svg('<path d="M12 2.500l1.200 2.900 2.500 1 2.900-1.200 1.700 2.900-1.900 2.400v3l1.900 2.400-1.700 2.900-2.900-1.200-2.500 1L12 21.500l-1.200-2.900-2.500-1-2.900 1.200-1.700-2.900 1.900-2.400v-3L3.700 8.100l1.700-2.900 2.900 1.200 2.500-1z" fill="currentColor" stroke-width="1"/><circle cx="12" cy="12" r="3.300" fill="#2a2731" stroke="none"/>'), share: svg('<path d="M17 5.500L7 12l10 6.500" stroke-width="2.200"/><g fill="currentColor"><circle cx="17.500" cy="5" r="2"/><circle cx="6.500" cy="12" r="2"/><circle cx="17.500" cy="19" r="2"/></g>'), plus: svg('<path d="M12 4v16M4 12h16" stroke-width="3.500"/>'), copy: svg('<rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor"/><path d="M5.500 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5" stroke-width="2.200"/>'), erase: svg('<path d="M13.500 4.500l6 6-8.500 9H7.500l-4-4z" fill="currentColor" stroke-width="1.500"/><path d="M12 20h8" stroke-width="2.200"/>'), x: svg('<path d="M5 5l14 14M19 5L5 19" stroke-width="3.200"/>'), list: svg('<path d="M8.500 6H20M8.500 12H20M8.500 18H20M4 6h.01M4 12h.01M4 18h.01"/>'), rev: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#fff"/><path d="M12 5.200l2.100 4.400 4.800.6-3.500 3.300.9 4.800-4.300-2.300-4.300 2.300.9-4.800-3.500-3.300 4.800-.6z" fill="#5f9a46"/></svg>' };
 
-const settings = { engine: 'stockfish', sf: 'max', human: 'normal', elo: 1500, color: 'w', time: 3000, evalbar: false, sound: true, vol: 90, motion: true, speed: 700, user: '', tc: '', ...store.get('settings', {}) };
+const sty2 = (s) => ['attack', 'alien'].includes(s) ? s : s === 'sac' ? 'alien' : 'attack'; // раньше у Maia было четыре стиля
+const settings = { engine: 'stockfish', sf: 'max', human: 'attack', elo: 1500, color: 'w', time: 3000, evalbar: false, sound: true, vol: 90, motion: true, speed: 700, user: '', tc: '', ...store.get('settings', {}) };
 if (!(settings.tc in clock.CONTROLS)) settings.tc = '';
 settings.cats = { moves: true, events: true, ...settings.cats }; // какие звуки включены
 const mix = () => sfx.setup({ on: settings.sound, vol: settings.vol, cats: settings.cats }); mix();
 // Звук сделанного хода: звучит, когда фигура касается доски. У хода соперника, то есть верхней стороны, звук свой.
 const knock = (m, o = {}) => sfx.move(m, { wait: board.impact, mine: m.color === (board.flipped ? 'b' : 'w'), ...o });
 // У анализа и Best Move свой выбор движка: он не меняет соперника в игре.
-settings.an = { engine: 'stockfish', sf: 'max', human: 'normal', elo: 1500, arrows: 1, lines: true, badges: true, full: true, ...settings.an };
-settings.best = { engine: 'stockfish', sf: 'max', human: 'normal', elo: 1500, time: 3000, pace: 0, ...settings.best };
+settings.an = { engine: 'stockfish', sf: 'max', human: 'attack', elo: 1500, arrows: 1, lines: true, badges: true, full: true, ...settings.an };
+settings.best = { engine: 'stockfish', sf: 'max', human: 'attack', elo: 1500, time: 3000, pace: 0, ...settings.best };
+for (const s of [settings, settings.an, settings.best]) s.human = sty2(s.human);
 const TIMES = { 500: '0.5 sec', 1000: '1 sec', 3000: '3 sec', 5000: '5 sec', 10000: '10 sec', 30000: '30 sec' };
 for (const s of [settings, settings.best]) if (!TIMES[s.time]) s.time = 3000;
 const save = () => store.set('settings', settings);
 let info = { styles: {}, elo: null }, tab = 'play';
 
 const STY = { max: ['Stockfish', 'Pure strength, no limits'], sac: ['Sacrifice Fish', 'Sacrifices pieces whenever it can'], brilliant: ['Brilliant Fish', 'Hunts for brilliant moves'],
-  normal: ['Normal', 'Plays like an average human of this level'], attack: ['Aggressive', 'Goes for the king and loves checks'], solid: ['Solid', 'Castles early, trades, takes no risks'], humansac: ['Risky', 'Happily sacrifices, even when it is dubious'] };
-const avKey = (g) => g.engine === 'human' && g.style === 'sac' ? 'humansac' : g.style;
+  attack: ['Ultra-Aggressive', 'Attacks your king from move one'], alien: ['Alien', 'Always goes for the Alien Gambit as White and knows its traps'] };
+const oldAv = (n) => { const m = /^(?:Maia|Human) · (.*)$/.exec(n ?? ''); return m && (Object.keys(STY).find((s) => STY[s][0] === m[1]) ?? 'attack'); }; // у прежних стилей картинка атакующего
 const sfElo = (style, time) => info.elo?.[style]?.[time];
-const opp = (g) => g.rung != null && lad.RUNGS[g.rung] ? { name: lad.RUNGS[g.rung].name, elo: g.engine === 'human' ? g.elo : sfElo(g.style, g.time), av: STY[avKey(g)] ? avKey(g) : 'max', human: g.engine === 'human' } : g.engine === 'human' ? { name: 'Human · ' + STY[avKey(g)][0], elo: g.elo, av: avKey(g), human: true } : { name: STY[g.style]?.[0] ?? 'Stockfish', elo: sfElo(g.style, g.time), av: STY[g.style] ? g.style : 'max' };
+const opp = (g) => g.rung != null && lad.RUNGS[g.rung] ? { name: lad.RUNGS[g.rung].name, elo: g.engine === 'human' ? g.elo : sfElo(g.style, g.time), av: STY[g.style] ? g.style : 'max', human: g.engine === 'human' } : g.engine === 'human' ? { name: 'Maia · ' + STY[g.style][0], elo: g.elo, av: g.style, human: true } : { name: STY[g.style]?.[0] ?? 'Stockfish', elo: sfElo(g.style, g.time), av: STY[g.style] ? g.style : 'max' };
 const RU = { 'Обычный': 'Normal', 'Атакующий': 'Aggressive', 'Осторожный': 'Solid', 'Рисковый': 'Risky', 'Ты сдался': 'You resigned', 'Мат': 'Checkmate', 'Stalemate': 'Stalemate', 'Троекратное повторение': 'Threefold repetition', 'Недостаточно материала': 'Insufficient material', 'Правило 50 ходов': '50-move rule' }; // партии, сыгранные до перевода сайта
-const fix = (g) => { if (g) { delete g.info; g.why = RU[g.why] ?? g.why; } if (g && !g.engine) { g.engine = 'stockfish'; g.style = ['max', 'sac'].includes(g.bot) ? g.bot : 'max'; } return g; }; // партии из старой версии
+const fix = (g) => { if (g) { delete g.info; g.why = RU[g.why] ?? g.why; } if (g && !g.engine) { g.engine = 'stockfish'; g.style = ['max', 'sac'].includes(g.bot) ? g.bot : 'max'; } if (g?.engine === 'human') g.style = sty2(g.style); return g; }; // партии из старой версии
 
 const evTxt = (e) => !e ? '' : e.over ? (e.winner ? (e.winner === 'w' ? '1-0' : '0-1') : '½') : e.mate != null ? (e.mate < 0 ? '-' : '+') + 'M' + Math.abs(e.mate) : (e.cp >= 0 ? '+' : '-') + (Math.abs(e.cp) / 100).toFixed(2);
 function evalbar(e, show = true) {
@@ -85,14 +87,20 @@ const FLIP = `<button class="r" data-act="flip" aria-label="Flip board">${I.flip
 
 // ───────── ОБЩИЕ ЧАСТИ ─────────
 // Выбор движка один и тот же в игре, анализе и Best Move: s — свои настройки места, at — где их искать при клике.
-const tabs = (s, at, page) => `<div class="tabs">${[['stockfish', I.fish, 'Stockfish'], ['human', I.man, 'Human']].map(([v, i, t]) => `<button class="${s.engine === v && (!page || page === 'new') ? 'on' : ''}" data-set="engine" data-in="${at}" data-v="${v}">${i}${t}</button>`).join('')}${page ? `<button class="${page === 'ladder' ? 'on' : ''}" data-act="ladder">${I.cup}Ladder</button><button class="${page === 'games' ? 'on' : ''}" data-act="games">${I.list}Games</button>` : ''}</div>`;
+const tabs = (s, at, page) => `<div class="tabs">${[['stockfish', I.fish, 'Stockfish'], ['human', I.man, 'Maia']].map(([v, i, t]) => `<button class="${s.engine === v && (!page || page === 'new') ? 'on' : ''}" data-set="engine" data-in="${at}" data-v="${v}">${i}${t}</button>`).join('')}${page ? `<button class="${page === 'ladder' ? 'on' : ''}" data-act="ladder">${I.cup}Ladder</button><button class="${page === 'games' ? 'on' : ''}" data-act="games">${I.list}Games</button>` : ''}</div>`;
 // Часы у Maia в игре; в Best Move — сколько она думает над ответом.
-const pickTime = (s, at) => { const [id, now, map] = at === 'best' ? ['pace', s.pace, { 0: 'Instant', ...TIMES }] : ['tc', s.tc, clock.CONTROLS]; return `<label class="big pick" style="margin-top:8px">${I.tick}<select id="${id}" data-in="${at}" aria-label="${id === 'tc' ? 'Clock' : 'Time per move'}">${Object.entries(map).map(([v, t]) => `<option value="${v}" ${String(now) === v ? 'selected' : ''}>${t}${id === 'pace' && v !== '0' ? ' per move' : ''}</option>`).join('')}</select>${I.down}</label>${id === 'pace' ? '<p class="about" style="margin:8px 0 4px">Strength comes from its rating. Time only sets how long it takes to answer.</p>' : ''}`; };
+const pickTime = (s, at) => { const [id, now, map] = at === 'best' ? ['pace', s.pace, { 0: 'Instant', ...TIMES }] : ['tc', s.tc, clock.CONTROLS]; return `<label class="big pick" style="margin-top:8px">${I.tick}<select id="${id}" data-in="${at}" aria-label="${id === 'tc' ? 'Clock' : 'Time per move'}">${Object.entries(map).map(([v, t]) => `<option value="${v}" ${String(now) === v ? 'selected' : ''}>${t}${id === 'pace' && v !== '0' ? ' per move' : ''}</option>`).join('')}</select>${I.down}</label>${id === 'pace' ? '<p class="about" style="margin:8px 0 4px">Maia\'s strength comes from its rating. Time only sets how long it takes to answer.</p>' : ''}`; };
 const strength = (s, at, time = true) => s.engine === 'human' ? `<div class="big eloRow"><span>Rating</span><input type="range" id="elo" data-in="${at}" min="600" max="2600" step="50" value="${s.elo}" aria-label="Rating"><output>${s.elo}</output></div>${time ? pickTime(s, at) : ''}`
   : time ? `<label class="big pick">${I.bolt}<select id="time" data-in="${at}" aria-label="Time per move">${Object.entries(TIMES).map(([v, t]) => `<option value="${v}" ${s.time === +v ? 'selected' : ''}>${t} per move</option>`).join('')}</select>${I.down}</label>` : '';
 const modeOf = (s) => ({ engine: s.engine, style: s.engine === 'human' ? s.human : s.sf, elo: s.elo, time: s.time, ...(s.engine === 'human' && s.pace ? { pace: s.pace } : {}) });
-const styles = (s, at, mini) => { const hu = s.engine === 'human', key = hu ? 'human' : 'sf', now = avKey(modeOf(s));
-  return `<div class="stys${mini ? ' mini' : ''}">${(info.styles[s.engine] ?? []).map((v) => { const k = hu && v === 'sac' ? 'humansac' : v, e = hu || mini ? null : sfElo(v, s.time); return `<button class="big sty ${s[key] === v ? 'on' : ''}" data-set="${key}" data-in="${at}" data-v="${v}" title="${STY[k][1]}"><img src="./avatars/${k}.svg" alt=""><span>${STY[k][0]}</span>${e ? `<em>${e}</em>` : ''}</button>`; }).join('')}</div><p class="about">${STY[now]?.[1] ?? ''}</p>`; };
+const styles = (s, at, mini) => { const hu = s.engine === 'human', key = hu ? 'human' : 'sf', now = modeOf(s).style;
+  return `<div class="stys${mini ? ' mini' : ''}">${(info.styles[s.engine] ?? []).map((v) => { const k = v, e = hu || mini ? null : sfElo(v, s.time); return `<button class="big sty ${s[key] === v ? 'on' : ''}" data-set="${key}" data-in="${at}" data-v="${v}" title="${STY[k][1]}"><img src="./avatars/${k}.svg" alt=""><span>${STY[k][0]}</span>${e ? `<em>${e}</em>` : ''}</button>`; }).join('')}</div><p class="about">${STY[now]?.[1] ?? ''}</p>`; };
+// На сайте Maia скачивается по желанию; на ноутбуке она уже есть, и info.maia пуст.
+const maia = { ctl: null, got: 0, get off() { return !!info.maia && !info.maia.ok; }, mb: (n) => Math.round(n / 1e6),
+  card(why = 'Two attacking bots that make human moves at any rating from 600 to 2600.') { const m = info.maia, p = this.got / m.size * 100; return `<div class="getm" data-key="getm"><div class="duo">${info.styles.human.map((k) => `<figure><img src="./avatars/${k}.svg" alt=""><figcaption>${STY[k][0]}</figcaption></figure>`).join('')}</div><p>${why}</p>${this.ctl ? `<i class="pbar wide"><i id="mbar" style="width:${p}%"></i></i><small id="mtxt">${this.mb(this.got)} of ${this.mb(m.size)} MB</small><button class="btn" data-act="maiastop">Cancel</button>` : `<button class="go" data-act="maiaget">Download Maia</button><small>${this.mb(m.size)} MB, once. After that it works offline.</small>`}</div>`; },
+  async get() { if (this.ctl) return; const ctl = this.ctl = new AbortController(); this.got = 0; cur().render(); try { let bad = null; await stream('/api/maia/get', {}, ctl.signal, (o) => { if (o.error) bad = o.error; if (o.got == null) return; this.got = o.got; const b = $('#mbar'); if (b) { b.style.width = o.got / info.maia.size * 100 + '%'; $('#mtxt').textContent = `${this.mb(o.got)} of ${this.mb(info.maia.size)} MB`; } }); if (bad) throw new Error(bad); info.maia.ok = true; toast('Maia is ready', true); } catch (e) { if (!ctl.signal.aborted) toast(e.message); } this.ctl = null; label(); cur().render(); if (tab === 'play') play.think(); },
+  async drop() { if (!confirm('Remove Maia from this device? You can download it again later.')) return; try { await getJson(await post('/api/maia/drop', {})); info.maia.ok = false; toast('Maia removed', true); } catch (e) { toast(e.message); } label(); cur().render(); } };
+const label = () => { $('#engine').textContent = info.engine + (maia.off ? '' : ' and Maia-3'); };
 
 // ───────── ИСТОРИЯ ПАРТИЙ С БОТАМИ ─────────
 const past = {
@@ -103,14 +111,14 @@ const past = {
   migrate() { const l = this.all(); if (!l.some((h) => !h.id)) return; const seen = new Set();
     for (const h of l) { h.id ??= String(h.date); while (seen.has(h.id)) h.id += '_'; seen.add(h.id); if (h.av) continue;
       const [, n, e] = (h.name ?? 'Bot').match(/^(.*?)(?: \((\d+)\))?$/), k = n.split(' · '); h.name = k.length > 1 ? k[0] + ' · ' + (RU[k[1]] ?? k[1]) : n; h.elo ??= e && +e;
-      h.av = Object.keys(STY).find((s) => h.name === STY[s][0] || h.name === 'Human · ' + STY[s][0]) ?? 'max'; h.engine = h.name.startsWith('Human') ? 'human' : 'stockfish'; h.color = /\[Black "You"\]/.test(h.pgn) ? 'b' : 'w'; }
+      h.av = Object.keys(STY).find((s) => h.name === STY[s][0]) ?? oldAv(h.name) ?? 'max'; h.engine = /^(Maia|Human) ·/.test(h.name) ? 'human' : 'stockfish'; h.color = /\[Black "You"\]/.test(h.pgn) ? 'b' : 'w'; }
     store.set('history', l); },
   add(h) { store.set('history', [h, ...this.all().filter((x) => x.id !== h.id)].slice(0, 500)); },
   scored(id, acc) { const l = this.all(), h = l.find((x) => x.id === id); if (h) { h.acc = acc; store.set('history', l); } },
   list(n) { const l = this.all(), day = (t) => new Date(t).toLocaleDateString('en', { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
     if (!l.length) return '<div class="hh"><b>Game History</b><span class="cnt">0</span></div><p class="status">Finished games against bots will show up here.</p>';
     return `<div class="hh"><b>Game History</b><span class="cnt">${l.length}</span><em>Accuracy</em></div>${l.slice(0, n).map((h) => { const a = h.acc?.[h.color], sq = { win: '+', loss: '−', draw: '=' }[h.r];
-      return `<button class="h" data-hist="${esc(h.id)}" title="Review this game"><span class="en ${h.engine === 'human' ? 'm' : ''}">${h.engine === 'human' ? I.man : I.bolt}</span><img src="./avatars/${esc(h.av)}.svg" alt=""><span class="nm"><b>${esc(h.name)}</b> ${h.elo ? `(${esc(h.elo)})` : ''}<small>${h.n} moves, ${day(h.date)}</small></span><i class="pm ${h.r}">${sq}</i>${a != null ? `<span class="acc">${a.toFixed(1)}</span>` : `<span class="rv">${I.rev}</span>`}</button>`; }).join('')}${l.length > n ? '<div class="pad" style="padding-top:12px"><button class="btn" style="width:100%" data-act="allgames">Show all games</button></div>' : ''}<div style="height:14px"></div>`; },
+      return `<button class="h" data-hist="${esc(h.id)}" title="Review this game"><span class="en ${h.engine === 'human' ? 'm' : ''}">${h.engine === 'human' ? I.man : I.bolt}</span><img src="./avatars/${STY[h.av] ? h.av : 'attack'}.svg" alt=""><span class="nm"><b>${esc(h.name)}</b> ${h.elo ? `(${esc(h.elo)})` : ''}<small>${h.n} moves, ${day(h.date)}</small></span><i class="pm ${h.r}">${sq}</i>${a != null ? `<span class="acc">${a.toFixed(1)}</span>` : `<span class="rv">${I.rev}</span>`}</button>`; }).join('')}${l.length > n ? '<div class="pad" style="padding-top:12px"><button class="btn" style="width:100%" data-act="allgames">Show all games</button></div>' : ''}<div style="height:14px"></div>`; },
   open(id) { const h = this.all().find((x) => x.id === id); if (!h) return; setTab('analysis'); an.run(h.pgn, h.id); },
 };
 past.migrate();
@@ -128,10 +136,11 @@ const play = {
   // Премув, а не ход: очередь соперника. Пока очередь премувов не разобрана, считаем так же, иначе начатый жест оборвётся на полпути.
   get early() { return this.now.turn() !== this.g.color || this.pre.length > 0; },
   legal(s) {
-    if (!this.live || this.g.result) return []; const c = this.now;
+    if (!this.live || this.g.result || this.lack) return []; const c = this.now;
     if (!this.early) return this.nowLegal[s] ??= c.moves({ square: s, verbose: true });
     if (this.broken) return []; const m = this.ahead; return m.get(s)?.[0] === this.g.color ? preMoves(m, c.fen().split(' ')[2], this.pre, s) : [];
   },
+  get lack() { return maia.off && this.g?.engine === 'human' && !this.g.result; },
   dropPre() { if (!this.pre.length) return false; this.pre = []; this.render(); return true; },
   // Соперник сходил: первый премув из очереди играется сразу, если он законен; иначе вся очередь снимается.
   firePre() {
@@ -140,7 +149,7 @@ const play = {
     this.apply(u, true, 90); this.think();
   },
   stop() { this.ctl?.abort(); this.ctl = null; this.thinking = this.broken = false; this.pre = []; },
-  start(rung = null, flip = null) { this.stop(); this.page = 'new'; const col = flip ?? (settings.color === 'r' ? 'wb'[Math.random() * 2 | 0] : settings.color), human = settings.engine === 'human';
+  start(rung = null, flip = null) { this.stop(); this.page = 'new'; if (maia.off && (rung != null ? lad.RUNGS[rung] : settings).engine === 'human') { settings.engine = 'human'; save(); this.g = this.view = null; this.keep(); return this.render(); } const col = flip ?? (settings.color === 'r' ? 'wb'[Math.random() * 2 | 0] : settings.color), human = settings.engine === 'human';
     this.g = { engine: settings.engine, style: human ? settings.human : settings.sf, elo: settings.elo, color: col, time: settings.time, startFen: START, moves: [], eval: null, result: null, date: Date.now() };
     if (rung != null) { const { engine, style, elo, time } = lad.RUNGS[rung]; Object.assign(this.g, { engine, style, elo, time, rung }); } else if (human) clock.setup(this.g, settings.tc);
     this.unlocked = null;     this.view = this.hint = null; board.flip(col === 'b'); this.keep(); this.render(); sfx.cut(); sfx.play('start'); this.think(); },
@@ -164,7 +173,7 @@ const play = {
   pgn() { const g = this.g, c = g.clks?.length === g.moves.length && g.tc ? new Chess(g.startFen) : this.chess(), you = g.color === 'w', o = opp(g); if (!c.history().length) g.moves.forEach((u, i) => { c.move(mv(u)); c.setComment(clock.pgnClock(g.clks[i])); }); if (g.tc) c.setHeader('TimeControl', g.tc.replace('+0', '')); c.setHeader('Event', 'Game vs bot'); c.setHeader('White', you ? 'You' : o.name); c.setHeader('Black', you ? o.name : 'You'); if (o.elo) c.setHeader(you ? 'BlackElo' : 'WhiteElo', String(o.elo));
     c.setHeader('Date', new Date(g.date).toISOString().slice(0, 10).replaceAll('-', '.')); c.setHeader('Result', g.result === 'draw' ? '1/2-1/2' : !g.result ? '*' : (g.result === 'win') === you ? '1-0' : '0-1'); return c.pgn(); },
   async think() {
-    const g = this.g; if (!g || g.result || this.thinking || this.now.turn() === g.color) return;
+    const g = this.g; if (!g || g.result || this.lack || this.thinking || this.now.turn() === g.color) return;
     const ctl = this.ctl = new AbortController(); this.thinking = true; this.broken = false; this.render();
     try {
       const r = await getJson(await post('/api/move', { engine: g.engine, style: g.style, elo: g.elo, startFen: g.startFen, moves: g.moves, movetime: g.time, ...(g.tc && { clock: { left: clock.left(g, this.now.turn(), this.now.turn()), inc: clock.inc(g) } }) }, ctl.signal));
@@ -188,19 +197,20 @@ const play = {
     const you = `<img class="av" src="./avatars/you.svg" alt=""><div><b>${esc(settings.user || 'You')}</b>${captured(c.fen(), start, uc)}</div>` + this.clk(uc), top = board.flipped === (bc === 'w');
     patch($('#top'), top ? botS : you); patch($('#bottom'), top ? you : botS);
     const mover = g && !g.result && this.live ? c.turn() : null; $('#top').classList.toggle('turn', mover === (top ? bc : uc)); $('#bottom').classList.toggle('turn', mover === (top ? uc : bc));
+    if (g && this.lack) return view('setup', tabs({ engine: 'human' }, '', 'new') + maia.card('This game is against Maia. Download it to continue.') + '<div class="foot"><button class="btn" style="width:100%" data-act="new">New Game</button></div>');
     g ? this.gamePanel(g) : this.setup();
   },
   setup() {
     if (this.page === 'games') return view('games', tabs(settings, '', 'games') + `<div class="scroll">${past.list(this.all ? 1e9 : 8)}</div><div class="foot"><button class="go" data-act="newgame">New Game</button></div>`);
     if (this.page === 'ladder') return this.ladder();
-    const hu = settings.engine === 'human';
+    const hu = settings.engine === 'human'; if (hu && maia.off) return view('setup', tabs(settings, '', 'new') + maia.card());
     view('setup', tabs(settings, '', 'new') + `<div class="scroll setup">${strength(settings, '')}
     <button class="go" data-act="start">Start Game</button>
     ${styles(settings, '')}
     <div class="seg cols">${[['w', 'wK', 'White'], ['r', 'wP', 'Random'], ['b', 'bK', 'Black']].map(([v, p, t]) => `<button data-set="color" data-v="${v}" class="${settings.color === v ? 'on' : ''}"><img src="./pieces/${p.replace('b', 'o')}.svg" alt="">${t}</button>`).join('')}</div></div>
-    <p class="note low">${hu ? 'Rating on the Lichess blitz scale, which usually runs higher than chess.com.' : esc(info.elo?.note ?? '')}</p>`);
+    <p class="note low">${hu ? 'Rating on the Lichess blitz scale, which usually runs higher than chess.com.' + (info.maia ? '<br><button class="lnk" data-act="maiadrop">Remove Maia from this device</button>' : '') : esc(info.elo?.note ?? '')}</p>`);
   },
-  ladder() { const p = store.get('ladder', lad.fresh()), n = lad.next(p), R = lad.RUNGS; view('ladder', tabs(settings, '', 'ladder') + `<div class="scroll lad"><p class="about">${n === R.length ? 'You beat the whole tank. Incredible!' : `Beat ${R[n].name} to open the next opponent. No undo, no hints.`}</p>${R.map((r, i) => { const o = opp({ ...r, rung: i }), won = p.won[i], shut = i > n; return `<button class="big sty rung ${i === n ? 'on' : ''} ${won ? 'won' : ''}" data-rung="${i}" ${shut ? 'disabled' : ''}><img src="./avatars/${o.av}.svg" alt=""><span>${r.name}<small>${r.engine === 'human' ? `Human, ${STY[avKey(r)][0].toLowerCase()}` : 'Engine at full strength'}</small></span><em>${o.elo ?? ''}</em><i class="st">${won ? I.ok : shut ? I.lock : I.go}</i></button>`; }).join('')}</div><p class="note low">${Object.keys(p.won).length} of ${R.length} beaten</p>`); },
+  ladder() { const p = store.get('ladder', lad.fresh()), n = lad.next(p), R = lad.RUNGS; view('ladder', tabs(settings, '', 'ladder') + `<div class="scroll lad"><p class="about">${n === R.length ? 'You beat the whole tank. Incredible!' : `Beat ${R[n].name} to open the next opponent. No undo, no hints.`}</p>${R.map((r, i) => { const o = opp({ ...r, rung: i }), won = p.won[i], shut = i > n; return `<button class="big sty rung ${i === n ? 'on' : ''} ${won ? 'won' : ''}" data-rung="${i}" ${shut ? 'disabled' : ''}><img src="./avatars/${o.av}.svg" alt=""><span>${r.name}<small>${r.engine === 'human' ? `Maia, ${STY[r.style][0].toLowerCase()}` : 'Engine at full strength'}</small></span><em>${o.elo ?? ''}</em><i class="st">${won ? I.ok : shut ? I.lock : I.go}</i></button>`; }).join('')}</div><p class="note low">${Object.keys(p.won).length} of ${R.length} beaten</p>`); },
   gamePanel(g) {
     const R = { win: 'You won!', loss: 'Bot won', draw: 'Draw' };
     view('game' + g.date, `<div class="ph">${g.result ? 'Game over' : 'Game'}${FLIP}</div>${g.result ? `<div class="result"><b>${R[g.result]}</b><span>${esc(g.why)}${g.rung != null && g.result === 'win' && this.unlocked ? `. ${lad.RUNGS[this.unlocked].name} is now open!` : ''}</span></div>` : ''}
@@ -279,7 +289,7 @@ const an = {
   hush() { clearTimeout(this.st); this.sctl?.abort(); this.sk = null; },
   // Подсказка от выбранного движка. Обычный Stockfish уже всё посчитал, остальные думают отдельно и запоминают ответ.
   suggest(p, c) {
-    const s = settings.an, md = modeOf(s), who = opp(md); if (!s.arrows || c.isGameOver()) { this.hush(); return null; }
+    const s = settings.an, md = modeOf(s), who = opp(md); if (!s.arrows || c.isGameOver() || (md.engine === 'human' && maia.off)) { this.hush(); return null; }
     if (md.engine === 'stockfish' && md.style === 'max') { this.hush(); const l = p?.lines ?? []; return { who, uci: l.slice(0, s.arrows).map((x) => x.uci), san: l[0]?.san[0] }; }
     const key = [c.fen(), md.engine, md.style, md.elo].join('|'), got = this.sugs.get(key); if (got) { if (this.sk !== key) this.hush(); return { who, uci: [got.uci], san: got.san }; }
     if (this.sk !== key) { this.hush(); this.sk = key; const fen = c.fen(), ctl = this.sctl = new AbortController();
@@ -301,7 +311,7 @@ const an = {
     for (const [id, col] of [['#top', board.flipped ? 'w' : 'b'], ['#bottom', board.flipped ? 'b' : 'w']]) { patch($(id), strip(col)); $(id).classList.toggle('turn', !c.isGameOver() && c.turn() === col); }
     this.stage === 'report' ? this.report() : review ? this.review(p, mark, u, sug) : this.options();
   },
-  av(col) { const n = this.g.headers[col === 'w' ? 'White' : 'Black'] || ''; const k = Object.keys(STY).find((s) => n === STY[s][0] || n === 'Maia · ' + STY[s][0]) ?? (() => { const r = lad.RUNGS.find((x) => x.name === n); return r && avKey(r); })(); return `./avatars/${k ?? 'you'}.svg`; },
+  av(col) { const n = this.g.headers[col === 'w' ? 'White' : 'Black'] || ''; const k = Object.keys(STY).find((s) => n === STY[s][0]) ?? oldAv(n) ?? lad.RUNGS.find((x) => x.name === n)?.style; return `./avatars/${k ?? 'you'}.svg`; },
   graph() {
     const g = this.g, N = g.moves.length, P = this.pos.filter(Boolean), y = (x) => (100 - x.eval.win) * .8;
     return `<svg class="graph" viewBox="0 0 400 80" preserveAspectRatio="none">${P.length > 1 ? `<path fill="#fffdf8" d="M0 80${P.map((x) => `L${x.i / N * 400} ${y(x)}`).join('')}L${P.at(-1).i / N * 400} 80Z"/>` : ''}<path d="M0 40H400" stroke="#9d92ad" stroke-width=".8"/>${this.stage === 'review' ? `<path d="M${this.ply / N * 400} 0V80" stroke="var(--${this.pos[this.ply]?.mark?.cls ?? 'best'})" stroke-width="2.500"/>` : ''}${P.filter((x) => x.mark && ['brilliant', 'great', 'miss', 'mistake', 'blunder'].includes(x.mark.cls)).map((x) => `<circle cx="${x.i / N * 400}" cy="${Math.max(4, Math.min(76, y(x)))}" r="3.800" fill="var(--${x.mark.cls})"/>`).join('')}</svg>`;
@@ -346,7 +356,7 @@ const an = {
   },
   options() {
     this.key = null; const s = settings.an, seg = (key, at, map, now) => `<div class="pad seg">${Object.entries(map).map(([v, t]) => `<button data-set="${key}" data-in="${at}" data-v="${v}" class="${+v === now ? 'on' : ''}">${t}</button>`).join('')}</div>`, sw = (k, t) => `<button class="sw ${s[k] ? 'on' : ''}" data-toggle="${k}" role="switch" aria-checked="${!!s[k]}">${t}<i></i></button>`;
-    view('options', this.head('Analysis Settings') + tabs(s, 'an') + `<div class="scroll"><h3>Who suggests moves</h3><div class="pad">${strength(s, 'an', false)}${styles(s, 'an', true)}</div>
+    view('options', this.head('Analysis Settings') + tabs(s, 'an') + `<div class="scroll"><h3>Who suggests moves</h3><div class="pad">${s.engine === 'human' && maia.off ? maia.card() : strength(s, 'an', false) + styles(s, 'an', true)}</div>
     <h3>Suggested moves on the board</h3>${seg('arrows', 'an', ['Off', '1 arrow', '2 arrows', '3 arrows'], s.arrows)}${s.arrows > 1 && !(s.engine === 'stockfish' && s.sf === 'max') ? '<p class="note" style="padding-bottom:0">This mode always picks one move. Several arrows work with Stockfish.</p>' : ''}
     <h3>Show</h3>${sw('lines', 'Engine lines')}${sw('badges', 'Move ratings on the board')}
     <h3>Game analysis depth</h3>${seg('speed', '', DEPTH, settings.speed)}<p class="note">Move ratings always come from Stockfish.</p></div>
@@ -462,8 +472,8 @@ const bm = {
     view('best', `<div class="ph">${icon('best')}Best Move Analyzer</div>${tabs(s, 'best')}<div class="scroll">${card}<p class="hint ${bad ? 'bad' : wait ? 'you' : ''}" data-key="hint">${say}</p>${game}${on ? '' : setup}
     <div class="pad"><div class="row fen"><input id="fen" aria-label="FEN" spellcheck="false" autocomplete="off" value="${esc(fen)}"><button class="btn" data-act="copyfen" aria-label="Copy FEN" title="Copy FEN">${I.copy}</button></div>
     ${on ? '' : `<div class="cast"><span>Castling</span>${castle.map(([k, t]) => `<button data-castle="${k}" class="${has.includes(k) ? 'on' : ''}" ${can.includes(k) ? '' : 'disabled'} title="${t}">${t.replace('White ', '♔ ').replace('Black ', '♚ ')}</button>`).join('')}</div>`}</div>
-    <h3>Engine</h3><div class="pad">${strength(s, 'best')}<div style="height:8px"></div>${styles(s, 'best', true)}</div></div>
-    ${thinking && (!r?.who.human || s.pace) ? `<div class="bar run"><i style="animation-duration:${r?.who.human ? s.pace : s.time}ms"></i></div>` : ''}<div class="foot">${on ? `${over ? `<button class="go" style="margin-bottom:10px" data-act="bmreview">${icon('best')}Game Review</button>` : ''}<div class="row"><button class="btn" style="height:56px" data-act="unedit" ${this.back.at(-1)?.s0 ? '' : 'disabled'}>${I.back}Undo</button><button class="btn" style="height:56px" data-act="quit">${I.x}${over ? 'Finish' : 'Stop'}</button></div>${over ? '' : `<button class="btn" style="width:100%;margin-top:10px" data-act="yield" ${n ? '' : 'disabled'}>${SIDE[this.side]} resigns</button>`}` : `<button class="go" data-act="find" ${bad || over ? 'disabled' : ''}>${I.bolt}Find Best Move</button>`}</div>`);
+    <h3>Engine</h3><div class="pad">${s.engine === 'human' && maia.off ? maia.card() : `${strength(s, 'best')}<div style="height:8px"></div>${styles(s, 'best', true)}`}</div></div>
+    ${thinking && (!r?.who.human || s.pace) ? `<div class="bar run"><i style="animation-duration:${r?.who.human ? s.pace : s.time}ms"></i></div>` : ''}<div class="foot">${on ? `${over ? `<button class="go" style="margin-bottom:10px" data-act="bmreview">${icon('best')}Game Review</button>` : ''}<div class="row"><button class="btn" style="height:56px" data-act="unedit" ${this.back.at(-1)?.s0 ? '' : 'disabled'}>${I.back}Undo</button><button class="btn" style="height:56px" data-act="quit">${I.x}${over ? 'Finish' : 'Stop'}</button></div>${over ? '' : `<button class="btn" style="width:100%;margin-top:10px" data-act="yield" ${n ? '' : 'disabled'}>${SIDE[this.side]} resigns</button>`}` : `<button class="go" data-act="find" ${bad || over || (s.engine === 'human' && maia.off) ? 'disabled' : ''}>${I.bolt}Find Best Move</button>`}</div>`);
     const f = $('#fen'); if (f && document.activeElement !== f) f.value = fen; if (this.rn !== n) { this.rn = n; if (n) reveal(); }
   },
 };
@@ -501,6 +511,7 @@ const act = {
   auto: () => an.toggle(), best: () => an.best(), leave: () => an.jump(an.ply), follow: () => an.follow(), share: () => copy(an.pgn, 'Game copied as PGN'), allstats: () => { an.more = !an.more; an.render(); if (an.more) setTimeout(() => $('[data-key=more]')?.scrollIntoView({ block: 'end', behavior: still() ? 'auto' : 'smooth' }), 30); },
   options: () => { an.pause(); an.from = an.g ? an.stage : 'report'; an.stage = 'options'; an.render(); }, optback: () => { an.stage = an.from ?? 'report'; an.render(); }, again: () => an.run(an.pgn, an.id),
   analyze: () => { const v = $('#pgn').value.trim(); if (!v) return toast('Paste a PGN first or pick a game from the list'); if (/^https?:\S+$/.test(v)) return toast('A link alone is not enough. Enter your username above or copy the PGN through Share.'); an.run(v); },
+  maiaget: () => maia.get(), maiastop: () => maia.ctl?.abort(), maiadrop: () => maia.drop(),
   find: () => bm.start(), quit: () => bm.quit(), unedit: () => bm.undo(), copyfen: () => copy(bm.fen, 'FEN copied'),
   eraser: () => bm.pick('x'), clear: () => bm.edit(() => bm.put('8/8/8/8/8/8/8/8 w - - 0 1')), initial: () => bm.edit(() => bm.put(START)),
 };
@@ -530,7 +541,7 @@ document.addEventListener('change', (e) => { const t = e.target;
 document.addEventListener('submit', (e) => { e.preventDefault(); settings.user = $('#user').value.trim(); save(); an.load(); });
 document.addEventListener('keydown', (e) => { if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'Escape') { board.closePromo(); board.cancel(); play.dropPre(); if (bm.brush) { bm.brush = null; bm.render(); } return; } const k = { ArrowLeft: 'prev', ArrowRight: 'next', ArrowUp: 'first', ArrowDown: 'last' }[e.key]; if (k) { e.preventDefault(); nav(k); } else if (e.key === 'f' || e.key === 'а') act.flip(); else if ((e.key === 'm' || e.key === 'ь') && !e.repeat) act.sound(); });
 toggles();
-try { info = await getJson(await call('/api/info')); $('#engine').textContent = info.engine; } catch (e) { toast('The engine did not start: ' + e.message); $('#engine').textContent = 'The engine is not running'; }
+try { info = await getJson(await call('/api/info')); label(); } catch (e) { toast('The engine did not start: ' + e.message); $('#engine').textContent = 'The engine is not running'; }
 // Сайт обновился, а страница или чёрное окно ещё старые: говорим, что сделать, а не показываем смесь старого с новым.
 const OLD = 'The site was updated. Close its black window and open the site again from the desktop.';
 async function fresh() { if (document.hidden || !info.page) return; const v = await getJson(await call('/api/version')).catch(() => null); if (v && (v.page !== info.page || v.build !== info.build)) toast('The site was updated. Reload the page to get the new version.', true, 12000); }
