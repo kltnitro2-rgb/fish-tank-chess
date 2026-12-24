@@ -1,9 +1,9 @@
 import { Chess } from './chess.js';
 import { win, toWhite } from './engine.js';
-import { sacrifices } from './sacrifice.js';
+import { sacrifices, VAL } from './sacrifice.js';
 import { humanMove, HUMAN_STYLES } from './human.js'; import { alienBook, abducted } from './alien.js';
 
-export const STYLES = { stockfish: ['max', 'sac', 'brilliant'], human: HUMAN_STYLES };
+export const STYLES = { stockfish: ['max', 'sac', 'brilliant', 'fortress'], human: HUMAN_STYLES };
 const mvo = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
 export function replay(startFen, moves) { const c = new Chess(startFen); for (const u of moves) c.move(mvo(u)); return c; }
 export const pack = (l) => ({ cp: l.cp, mate: l.mate, depth: l.depth, win: win(l) }); // всегда с точки зрения белых
@@ -42,7 +42,39 @@ export async function botMove(engine, o) {
   const pure = async () => { const r = await search({ movetime }); return done(r.bestmove, r.lines.find((l) => l.pv[0] === r.bestmove) ?? r.lines[0]); };
   if (style === 'max') return pure();
 
+  if (style === 'fortress') return fortress({ c, search, done, pure, movetime, legal, moves });
   return hunt({ engine, c, search, done, movetime, legal, bril: style === 'brilliant' });
+}
+
+// ── Fortress Fish: глухая оборона без разменов, удар только после ошибки соперника ──
+// Пока позиция около равенства, из почти равных по силе ходов берём самый надёжный. Перевес от strike и выше значит, что соперник ошибся:
+// тогда ищем ход, на который у него всего один хороший ответ. slack и cp ограничивают уступку: проценты у края шкалы не видят потерь.
+const F = { wide: 8, slack: 2, cp: 20, floor: 46, strike: 62, sure: 90, trade: 5, offer: 2, king: 0.1, loose: 0.5, again: 2.5, only: 0.1 }; // подобрано test/trades.mjs
+const key = (c) => c.fen().split(' ').slice(0, 4).join(' ');
+function risk(c, line, seen) { // чем меньше, тем спокойнее позиция после хода
+  const me = c.turn(), foe = me === 'w' ? 'b' : 'w', q = new Chess(c.fen()); let r = 0;
+  for (const [i, u] of line.pv.slice(0, 12).entries()) { let m; try { m = q.move(mvo(u)); } catch { break; } if (m.captured && m.captured !== 'p') r += F.trade * (i < 4 ? 1 : i < 8 ? 0.6 : 0.35); }
+  const p = new Chess(c.fen()); p.move(mvo(line.pv[0])); if (seen.has(key(p))) r += F.again;
+  let offers = 0; for (const m of p.moves({ verbose: true })) if (m.captured && m.captured !== 'p' && m.piece !== 'p' && m.piece !== 'k' && VAL[m.piece] <= VAL[m.captured] + 0.5 && p.attackers(m.to, me).length) offers++; // размены, которые соперник может предложить сам
+  r += F.offer * Math.min(offers, 3);
+  for (const [y, row] of p.board().entries()) for (const [x, s] of row.entries()) { if (!s || s.color !== me) continue; const sq = 'abcdefgh'[x] + (8 - y);
+    if (s.type !== 'k') { if (s.type !== 'p' && p.isAttacked(sq, foe) && !p.isAttacked(sq, me)) r += F.loose; continue; }
+    for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (x + a >= 0 && x + a < 8 && y + b >= 0 && y + b < 8) r += F.king * p.attackers('abcdefgh'[x + a] + (8 - y - b), foe).length; }
+  return r;
+}
+async function fortress({ c, search, done, pure, movetime, legal, moves }) {
+  const calm = +c.fen().split(' ')[4]; if (calm > 50 || c.moveNumber() > 80) return pure(); // топтаться хватит
+  const v = (await search({ movetime: movetime * 0.5, multipv: Math.min(F.wide, legal.length) })).lines, best = v[0], top = win(best); if (!best) return pure();
+  if (best.mate != null || top >= F.sure || top < F.floor + 0.5) { // мат, лёгкий выигрыш или трудная защита: только сила
+    const r = await search({ movetime: movetime * 0.5 }); return done(r.bestmove, r.lines.find((l) => l.pv[0] === r.bestmove) ?? r.lines[0]); }
+  const slack = Math.max(0.5, Math.min(F.slack, top - F.floor)), fits = (l, b) => l.mate == null && win(b) - win(l) <= slack && b.cp - l.cp <= F.cp; let cand = v.filter((l) => fits(l, best));
+  if (top >= F.strike) { // удар: сколько у соперника хороших ответов
+    cand = cand.slice(0, 4); for (const l of cand) { const q = new Chess(c.fen()); q.move(mvo(l.pv[0])); const n = q.moves().length; let gap = 30;
+      if (n > 1) { const [a, b] = (await search({ moves: [...moves, l.pv[0]], legal: n, movetime: movetime * 0.04, multipv: 2 })).lines; gap = a && b ? Math.min(30, win(a) - win(b)) : 0; } l.score = win(l) + gap * F.only; }
+  } else { const seen = new Set(); for (const m of c.history({ verbose: true })) seen.add(m.before.split(' ').slice(0, 4).join(' ')); if (top < 48) seen.clear(); for (const l of cand) l.score = win(l) - risk(c, l, seen); }
+  const pick = cand.sort((a, b) => b.score - a.score)[0]; if (pick === best) return done(best.pv[0], best);
+  const two = (await search({ movetime: movetime * 0.34, searchmoves: [best.pv[0], pick.pv[0]], multipv: 2 })).lines, x = two.find((l) => l.pv[0] === pick.pv[0]); // последняя проверка вдвоём
+  return x && fits(x, two[0]) ? done(x.pv[0], x) : done(two[0].pv[0], two[0]);
 }
 
 // ── Sacrifice Fish и Brilliant Fish: стиль важнее силы ──

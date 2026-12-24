@@ -50,7 +50,7 @@ for (const s of [settings, settings.best]) if (!TIMES[s.time]) s.time = 3000;
 const save = () => store.set('settings', settings);
 let info = { styles: {}, elo: null }, tab = 'play';
 
-const STY = { max: ['Stockfish', 'Pure strength, no limits'], sac: ['Sacrifice Fish', 'Sacrifices pieces whenever it can'], brilliant: ['Brilliant Fish', 'Hunts for brilliant moves'],
+const STY = { max: ['Stockfish', 'Pure strength, no limits'], sac: ['Sacrifice Fish', 'Sacrifices pieces whenever it can'], brilliant: ['Brilliant Fish', 'Hunts for brilliant moves'], fortress: ['Fortress Fish', 'Defends, avoids trades and strikes when you slip'],
   normal: ['Normal', 'Plays like a real person of this rating'], attack: ['Ultra-Aggressive', 'Attacks your king from move one'], alien: ['Alien', 'Always goes for the Alien Gambit as White and knows its traps'] };
 const oldAv = (n) => { const m = /^(?:Maia|Human) · (.*)$/.exec(n ?? ''); return m && (Object.keys(STY).find((s) => STY[s][0] === m[1]) ?? 'attack'); }; // у прежних стилей картинка атакующего
 const sfElo = (style, time) => info.elo?.[style]?.[time];
