@@ -1,7 +1,7 @@
 import { Chess } from './chess.js';
 import { win, toWhite } from './engine.js';
 import { sacrifices, VAL } from './sacrifice.js';
-import { humanMove, HUMAN_STYLES } from './human.js'; import { personaMove } from './persona.js';
+import { humanMove, HUMAN_STYLES } from './human.js'; import { personaMove, TEACHER } from './persona.js';
 
 export const STYLES = { stockfish: ['max', 'brilliant', 'fortress'], human: HUMAN_STYLES };
 const mvo = (u) => ({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
@@ -23,6 +23,7 @@ export async function botMove(engine, o) {
   const { startFen, moves, movetime, signal, style } = o, c = replay(startFen, moves);
   if (c.isGameOver()) throw new Error('The game is already over');
   if (o.engine === 'human') {
+    if (style === 'teacher') o = { ...o, elo: Math.max(TEACHER, o.elo) };
     const t = Date.now(), quick = o.clock?.left < 20000, r = (style !== 'normal' && !quick && await personaMove(engine, c, o)) || await humanMove(o), n = c.moves().length, wait = (o.pace ? o.pace : o.instant ? 0 : o.clock ? ponder(o.clock, moves.length, r.prob, n) : 350 + Math.random() * 600 + (1 - r.prob) * 1800) - (Date.now() - t);
     if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
     return { move: r.move, eval: { cp: Math.round(Math.log(r.win / (100 - r.win)) / 0.00368208), mate: null, win: r.win }, note: null };

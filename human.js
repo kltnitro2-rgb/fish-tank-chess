@@ -37,17 +37,21 @@ const other = (x) => x === 'w' ? 'b' : 'w', VAL = { p: 1, n: 3, b: 3, r: 5, q: 9
 const dist = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1]));
 const ring = (k) => { const o = []; for (let f = -1; f < 2; f++) for (let r = -1; r < 2; r++) { const x = k.charCodeAt(0) + f, y = +k[1] + r; if (x > 96 && x < 105 && y > 0 && y < 9) o.push(String.fromCharCode(x) + y); } return o; };
 const press = (c, k, by) => ring(k).reduce((n, s) => n + c.attackers(s, by).filter((q) => !'pk'.includes(c.get(q).type)).length, 0); // сколько фигур смотрит на поля вокруг короля
-const SHARP = /Gambit|Attack|Sicilian|Dragon|King's Indian|Dutch|Fried Liver|Vienna|Danish|Scotch|Benoni/, CALM = /Caro-Kann|London|Slav|Gambit Declined|Petrov|Russian|Exchange|Colle|Knights|Berlin|Giuoco|Italian|Ruy|French|Closed|Hedgehog/;
+const SHARP = /Gambit|Attack|Sicilian|Dragon|King's Indian|Dutch|Fried Liver|Vienna|Danish|Scotch|Benoni/;
 /** Всё, что стили хотят знать о ходе. */
 export function traits(c, m) {
-  const me = m.color, foe = other(me), k = c.findPiece({ type: 'k', color: foe })[0], own = c.findPiece({ type: 'k', color: me })[0], a0 = press(c, k, me), d0 = press(c, own, foe), e = exposure(c, m, true), sac = isSac(exposure(c, m));
-  c.move(m.san); const a1 = press(c, k, me), o1 = c.findPiece({ type: 'k', color: me })[0], d1 = press(c, o1, foe); c.undo(); const name = bookName(m.after) ?? '';
-  return { check: +/[+#]/.test(m.san), near: m.piece === 'k' ? 0 : dist(m.from, k) - dist(m.to, k), ring: a1 - a0, guard: d0 - d1, castle: +/[kq]/.test(m.flags), trade: +(!!m.captured && m.piece !== 'p' && VAL[m.captured] === VAL[m.piece]), queens: +(m.captured === 'q' && m.piece === 'q'),
-    storm: +(m.piece === 'p' && !m.captured && Math.abs(m.from.charCodeAt(0) - k.charCodeAt(0)) <= 1 && Math.abs(own.charCodeAt(0) - k.charCodeAt(0)) >= 2), shield: +(m.piece === 'p' && 'fgh'.includes(m.from[0]) && !m.captured && own[0] > 'd'), loose: Math.max(0, e.net), sac: +sac, strike: +(sac && 'nb'.includes(m.piece) && m.to === (me === 'w' ? 'f7' : 'f2')), sharp: +SHARP.test(name), calm: +CALM.test(name) && +!/Gambit(?! Declined)/.test(name) };
+  const me = m.color, k = c.findPiece({ type: 'k', color: other(me) })[0], own = c.findPiece({ type: 'k', color: me })[0], a0 = press(c, k, me), sac = isSac(exposure(c, m));
+  c.move(m.san); const a1 = press(c, k, me); c.undo();
+  return { check: +/[+#]/.test(m.san), near: m.piece === 'k' ? 0 : dist(m.from, k) - dist(m.to, k), ring: a1 - a0, castle: +/[kq]/.test(m.flags), trade: +(!!m.captured && m.piece !== 'p' && VAL[m.captured] === VAL[m.piece]), queens: +(m.captured === 'q' && m.piece === 'q'),
+    storm: +(m.piece === 'p' && !m.captured && Math.abs(m.from.charCodeAt(0) - k.charCodeAt(0)) <= 1 && Math.abs(own.charCodeAt(0) - k.charCodeAt(0)) >= 2), strike: +(sac && 'nb'.includes(m.piece) && m.to === (me === 'w' ? 'f7' : 'f2')), sharp: +SHARP.test(bookName(m.after) ?? '') };
 }
-export const HUMAN_STYLES = ['normal', 'alien', 'brilliant', 'fortress']; // normal — чистая Maia; остальные характеры в persona.mjs
+export const HUMAN_STYLES = ['normal', 'alien', 'brilliant', 'teacher']; // normal — чистая Maia; остальные характеры в persona.mjs
 /** Шансы на победу (0..100) после каждого хода: глазами человека этого рейтинга. */
 export async function values(fens, pool, elo) { return (await run(pool.map((x) => [...fens, x.m.after]), elo, elo)).map((o, i) => pool[i].m.san.includes('#') ? 100 : (o.wdl.loss + o.wdl.draw / 2) * 100); }
+/** Для каждого хода из ms: с какой вероятностью соперник ответит ходом, который подходит под ok. */
+export async function stays(fens, ms, elo, ok) {
+  return (await run(ms.map((m) => [...fens, m.after]), elo, elo)).map(({ L }, i) => { const l = new Chess(ms[i].after).moves({ verbose: true }).map((m) => [L[moveIndex(m.lan, m.color)], ok(m)]), top = Math.max(...l.map((x) => x[0])); let all = 0, in_ = 0; for (const [v, k] of l) { const p = Math.exp(v - top); all += p; if (k) in_ += p; } return all ? in_ / all : 0; });
+}
 /** Вероятности ходов обычного игрока: редкие случайные ходы отброшены. */
 export function plain(legal) { const top = legal[0].p, cut = Math.max(0.01, top * 0.04), w = legal.map((x, i) => i < 12 && x.p >= Math.min(cut, top) ? Math.pow(x.p, 1.15) : 0), s = w.reduce((a, b) => a + b, 0); return w.map((x) => x / s); }
 export async function humanMove({ startFen, moves, elo }) {
