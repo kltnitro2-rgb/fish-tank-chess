@@ -1,4 +1,4 @@
-// Человекоподобный бот поверх сети Maia-3: кодирование доски, стили и выбор хода. Общий для ноутбука и сайта: сеть подключает net().
+// Человекоподобный бот поверх сети Maia-3: кодирование доски, признаки ходов и выбор хода. Общий для ноутбука и сайта: сеть подключает net().
 import { Chess } from './chess.js'; import { exposure, isSac } from './sacrifice.js'; import { bookName } from './names.js';
 const P = { p: 0, n: 1, b: 2, r: 3, q: 4, k: 5 }, F = 'abcdefgh';
 const flipSq = (s) => s[0] + (9 - s[1]);
@@ -32,8 +32,7 @@ export async function policy(startFen, moves, eloSelf, eloOppo) {
   return { c, fens, legal: legal.sort((a, b) => b.p - a.p), wdl };
 }
 
-// ── Стили. Бот выбирает только из ходов, которые человек такого уровня и так рассматривает, но предпочитает «свои».
-// Чтобы стиль не превращался в зевки, сеть оценивает позицию после каждого такого хода, и явно плохие отсекаются.
+// ── Признаки ходов для характеров (persona.mjs) ──
 const other = (x) => x === 'w' ? 'b' : 'w', VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const dist = (a, b) => Math.max(Math.abs(a.charCodeAt(0) - b.charCodeAt(0)), Math.abs(a[1] - b[1]));
 const ring = (k) => { const o = []; for (let f = -1; f < 2; f++) for (let r = -1; r < 2; r++) { const x = k.charCodeAt(0) + f, y = +k[1] + r; if (x > 96 && x < 105 && y > 0 && y < 9) o.push(String.fromCharCode(x) + y); } return o; };
@@ -46,26 +45,15 @@ export function traits(c, m) {
   return { check: +/[+#]/.test(m.san), near: m.piece === 'k' ? 0 : dist(m.from, k) - dist(m.to, k), ring: a1 - a0, guard: d0 - d1, castle: +/[kq]/.test(m.flags), trade: +(!!m.captured && m.piece !== 'p' && VAL[m.captured] === VAL[m.piece]), queens: +(m.captured === 'q' && m.piece === 'q'),
     storm: +(m.piece === 'p' && !m.captured && Math.abs(m.from.charCodeAt(0) - k.charCodeAt(0)) <= 1 && Math.abs(own.charCodeAt(0) - k.charCodeAt(0)) >= 2), shield: +(m.piece === 'p' && 'fgh'.includes(m.from[0]) && !m.captured && own[0] > 'd'), loose: Math.max(0, e.net), sac: +sac, strike: +(sac && 'nb'.includes(m.piece) && m.to === (me === 'w' ? 'f7' : 'f2')), sharp: +SHARP.test(name), calm: +CALM.test(name) && +!/Gambit(?! Declined)/.test(name) };
 }
-// pool — насколько редкие ходы допускать, k — сила характера, q — как строго держаться хороших ходов (на 1% шансов на победу).
-// q подобрано test/stylecal.mjs: стиль теряет на ход столько же, сколько обычный игрок того же рейтинга, поэтому сила не меняется.
-export const STYLE = {
-  attack: { pool: 0.018, q: 0.035, k: 1.35, f: (x) => x.check * 1.2 + x.near * 0.35 + x.ring * 0.45 + x.storm * 1.5 - x.trade * 1.1 - x.queens * 1.8 + x.sac * 1.7 + x.sharp * 1.3 - x.castle * 0.2 },
-  alien: { pool: 0.012, q: 0.045, k: 1.1, f: (x) => x.strike * 2 + x.sac * 3 + x.ring * 0.25 + x.check * 0.6 + x.near * 0.15 - x.trade * 0.9 - x.queens * 1.2 + x.sharp * 1.2 },
-};
-export const HUMAN_STYLES = ['normal', 'attack', 'alien']; // normal — чистая Maia: характера в STYLE нет, ходит как человек своего рейтинга
-/** Вероятности ходов в этом стиле, в том же порядке, что legal. */
-export async function styled(r, style, elo) {
-  const { c, legal, fens } = r, top = legal[0].p, st = STYLE[style], cut = st ? Math.min(top, Math.max(st.pool * 0.6, top * st.pool)) : Math.max(0.01, top * 0.04), pool = legal.filter((x) => x.p >= cut).slice(0, 12), w = new Map(pool.map((x) => [x, Math.pow(x.p, 1.15)]));
-  if (st && pool.length > 1) {
-    const need = pool.filter((x) => x.win === undefined); if (need.length) (await run(need.map((x) => [...fens, x.m.after]), elo, elo)).forEach((o, i) => { need[i].win = need[i].m.san.includes('#') ? 100 : (o.wdl.loss + o.wdl.draw / 2) * 100; });
-    const best = Math.max(...pool.map((x) => x.win)); for (const x of pool) { x.t ??= traits(c, x.m); w.set(x, w.get(x) * Math.exp(st.k * st.f(x.t) - st.q * (best - x.win))); }
-  }
-  let s = 0; for (const v of w.values()) s += v; return legal.map((x) => (w.get(x) ?? 0) / s);
-}
-export async function humanMove({ startFen, moves, elo, style }) {
+export const HUMAN_STYLES = ['normal', 'alien', 'brilliant', 'fortress']; // normal — чистая Maia; остальные характеры в persona.mjs
+/** Шансы на победу (0..100) после каждого хода: глазами человека этого рейтинга. */
+export async function values(fens, pool, elo) { return (await run(pool.map((x) => [...fens, x.m.after]), elo, elo)).map((o, i) => pool[i].m.san.includes('#') ? 100 : (o.wdl.loss + o.wdl.draw / 2) * 100); }
+/** Вероятности ходов обычного игрока: редкие случайные ходы отброшены. */
+export function plain(legal) { const top = legal[0].p, cut = Math.max(0.01, top * 0.04), w = legal.map((x, i) => i < 12 && x.p >= Math.min(cut, top) ? Math.pow(x.p, 1.15) : 0), s = w.reduce((a, b) => a + b, 0); return w.map((x) => x / s); }
+export async function humanMove({ startFen, moves, elo }) {
   const r = await policy(startFen, moves, elo, elo), { c, legal, wdl } = r;
   if (!legal.length) throw new Error('The game is already over');
-  const w = await styled(r, style, elo); let q = Math.random(), i = 0; while (i < w.length - 1 && (q -= w[i]) > 0) i++; while (!w[i]) i--;
+  const w = plain(legal); let q = Math.random(), i = 0; while (i < w.length - 1 && (q -= w[i]) > 0) i++; while (!w[i]) i--;
   const pick = legal[i], ew = (wdl.win + wdl.draw / 2) * 100;
   return { move: pick.m.lan, prob: pick.p, wdl, win: c.turn() === 'w' ? ew : 100 - ew };
 }
