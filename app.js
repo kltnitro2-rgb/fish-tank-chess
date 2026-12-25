@@ -591,4 +591,16 @@ try { info = await getJson(await call('/api/info')); label(); } catch (e) { toas
 const OLD = 'The site was updated. Close its black window and open the site again from the desktop.';
 async function fresh() { if (document.hidden || !info.page) return; const v = await getJson(await call('/api/version')).catch(() => null); if (v && (v.page !== info.page || v.build !== info.build)) toast('The site was updated. Reload the page to get the new version.', true, 12000); }
 if (info.engine && !info.build) toast(OLD, false, 30000); document.addEventListener('visibilitychange', fresh);
-if (info.engine) { setTab('play'); play.think(); }
+// Законченная партия из расширения для Chrome (папка extension): ходы лежат после # и никуда с устройства не уходят.
+function arrive() {
+  const m = /^#review=([\w-]{8,60000})$/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (x) => x.charCodeAt(0)))), h = o.h ?? {}, fen = typeof h.FEN === 'string' ? h.FEN : START, c = new Chess(fen);
+    if (!Array.isArray(o.m) || !o.m.length || o.m.length > 1200) throw 0;
+    for (const k of ['Event', 'Site', 'Date', 'White', 'Black', 'Result', 'WhiteElo', 'BlackElo', 'TimeControl', 'Termination']) if (h[k] != null) c.setHeader(k, String(h[k]).replace(/["\\\[\]\r\n]/g, '').slice(0, 120));
+    o.m.forEach((u, i) => { c.move(mv(String(u))); if (Number.isFinite(o.t?.[i])) c.setComment(clock.pgnClock(o.t[i] * 100)); });
+    setTab('analysis'); an.run(c.pgn(), null, o.low === 'b' ? 'b' : 'w');
+  } catch { toast('Could not read this game'); }
+}
+addEventListener('hashchange', arrive);
+if (info.engine) { setTab('play'); play.think(); arrive(); }
