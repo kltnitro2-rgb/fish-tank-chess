@@ -56,14 +56,14 @@ async function ripe(engine, m, signal, give) { // give — сколько про
 }
 
 // Учитель: в дебюте только книжные ходы, пока книга не кончилась. Каждый раз выбирает заново, поэтому дебюты разные.
-// Из книжных ходов отпадают те, что заметно хуже лучшего, а охотнее берутся те, после которых соперник скорее ответит тоже по книге: так партия дольше остаётся в книге.
+// Книжный ход важнее оценки: он играется, даже если позиция станет хуже. Мимо книги — только если все книжные ходы отдают фигуру или партию (GIVE процентов победы). Охотнее берутся те, после которых соперник скорее ответит тоже по книге: так партия дольше остаётся в книге.
 export const TEACHER = 1800; // ниже этого рейтинга его нет
-const book = (m) => bookTrail([m])[0].run;
+const GIVE = 25, book = (m) => bookTrail([m])[0].run;
 async function lesson(legal, r, elo, look, line) {
   const known = legal.filter(book); if (!known.length) return null; const p = new Map(r.legal.map((x) => [x.m.lan, x.p]));
-  const cand = known.filter((m) => p.get(m.lan) >= 0.001); if (!cand.length) return null;
-  const ls = await look({ movetime: 160, searchmoves: cand.map((m) => m.lan), multipv: Math.min(14, cand.length) }), [ref] = await look({ movetime: 100 }), top = Math.max(win(ls[0]), win(ref)), fit = ls.filter((l) => top - win(l) <= 5); if (!fit.length) return null;
+  const ls = await look({ movetime: 160, searchmoves: known.map((m) => m.lan), multipv: Math.min(20, known.length) }), [ref] = await look({ movetime: 100 }), top = Math.max(win(ls[0]), win(ref)), ok = ls.filter((l) => top - win(l) <= GIVE); if (!ok.length) return null;
+  const near = ok.filter((l) => top - win(l) <= 10 && p.get(l.pv[0]) >= 0.001), fit = near.length ? near : ok.slice(0, 1); // хороших книжных нет — берём лучший из оставшихся
   const move = (l) => legal.find((x) => x.lan === l.pv[0]), best = fit.sort((a, b) => p.get(b.pv[0]) - p.get(a.pv[0])).slice(0, 6), stay = await stays(r.fens, best.map(move), elo, book); // останется ли соперник в книге
-  const w = new Map(best.map((l, i) => [l, Math.pow(p.get(l.pv[0]), 0.6) * Math.pow(0.02 + stay[i], 3) * Math.exp(-0.25 * (top - win(l)))]));
+  const w = new Map(best.map((l, i) => [l, Math.pow(p.get(l.pv[0]), 0.6) * Math.pow(0.02 + stay[i], 3) * Math.exp(-0.12 * (top - win(l)))]));
   return line(pickBy(best, (l) => w.get(l)), 0.7);
 }
