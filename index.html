@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Fish Tank Chess has moved</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#27252b;color:#f3eff7;font:600 17px/1.5 system-ui,sans-serif;text-align:center;padding:20px;box-sizing:border-box}a{display:inline-block;margin-top:18px;padding:15px 30px;border-radius:10px;background:#7d6a94;color:#fff;text-decoration:none}p{color:#b9b0c4;font-weight:500;max-width:340px}</style></head><body><main><h1>The site has moved</h1><p id="t">Your games and progress on this device will move with you.</p><a id="a" href="https://fish-tank-chess.fish-gate.workers.dev/">Open the new site</a></main>
+<script>
+const SITE = 'https://fish-tank-chess.fish-gate.workers.dev/', KEYS = ['settings', 'history', 'ladder', 'plan', 'course', 'game', 'position', 'side', 'watch', 'sim'];
+(async () => { try { for (const r of await navigator.serviceWorker?.getRegistrations() ?? []) r.unregister(); for (const k of await caches.keys()) if (/^(fish-|maia-)/.test(k)) caches.delete(k); } catch {}
+  if (/^#review=/.test(location.hash)) return void (document.getElementById('a').href = SITE + location.hash);
+  const o = {}; for (const k of KEYS) if (localStorage[k] != null) o[k] = localStorage[k]; if (!Object.keys(o).length) return;
+  const pack = async () => { const b = new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  try { let s = await pack(); while (s.length > 1.5e6 && o.history) { const h = JSON.parse(o.history); o.history = JSON.stringify(h.slice(0, h.length >> 1)); s = await pack(); } document.getElementById('a').href = SITE + '#move=' + s; } catch { document.getElementById('t').textContent = 'This browser cannot move your games. Open the new site and start fresh.'; } })();
+</script></body></html>
